@@ -1,0 +1,185 @@
+// Persistence. Three back ends, chosen automatically:
+//  - Supabase: when .env.local has VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.
+//    Shared by everyone on the team list, with a sign-in page and live updates.
+//  - Claude artifact: inside an artifact that declares the `db` capability.
+//  - Anywhere else: this browser's localStorage.
+import { $, esc, LS } from './util.js';
+import { C, S, hooks, norm } from './state.js';
+import { toast } from './ui.js';
+import { sb, watchAuth } from './auth.js';
+
+const COLLS = ['items', 'people', 'boards', 'filters'];
+const LOCAL_KEY = 'fl-data';
+
+export function banner(t) { const b = $('#banner'); b.textContent = t; b.hidden = !t; }
+
+function saveLocal() {
+  if (S.mode !== 'local') return;
+  const o = {};
+  for (const k of COLLS) o[k] = [...C[k].values()];
+  LS.set(LOCAL_KEY, o);
+}
+function loadLocal() {
+  const d = LS.get(LOCAL_KEY, {});
+  for (const k of COLLS) for (const o of d[k] || []) if (o && o.id) C[k].set(o.id, k === 'items' ? norm(o) : o);
+}
+const setDoc = (coll, id, data) => { const o = { ...data, id }; C[coll].set(id, coll === 'items' ? norm(o) : o); };
+
+// One write in flight per document; the newest pending value wins.
+export function persist(path, d) {
+  if (S.mode === 'local') { saveLocal(); return; }
+  if (S.mode !== 'db' && S.mode !== 'sb') return;
+  S.latest[path] = d;
+  if (S.busy[path]) { S.next[path] = d; return; }
+  runWrite(path, d);
+}
+async function runWrite(path, d) {
+  S.busy[path] = 1;
+  try {
+    if (S.mode === 'sb') {
+      const i = path.indexOf('/'), coll = path.slice(0, i), id = path.slice(i + 1);
+      const { error } = d === null
+        ? await sb.from('records').delete().eq('coll', coll).eq('id', id)
+        : await sb.from('records').upsert({ coll, id, data: d });
+      if (error) sbErr(error);
+    } else {
+      const r = S.db.doc(path);
+      if (d === null) await r.delete(); else await r.set(d);
+    }
+  } catch (e) { S.mode === 'sb' ? sbErr(e) : dbErr(e); }
+  S.busy[path] = 0;
+  if (path in S.next) { const n = S.next[path]; delete S.next[path]; runWrite(path, n); }
+  else delete S.latest[path];
+}
+function dbErr(e) {
+  const c = e && e.code;
+  if (c === 'invalid_argument' || c === 'not_granted') { S.ro = true; banner('You can view this tracker but not edit it. Ask the owner for edit access.'); }
+  else if (c === 'quota_exceeded') toast('Storage is full: delete some items to add more.');
+  else if (c === 'revoked') banner('The connection to saved data was lost. Reload to reconnect.');
+  else toast('Couldn’t save that change. Check your connection.');
+}
+function sbErr(e) {
+  if (e && (e.code === '42501' || e.status === 401 || e.status === 403)) { S.ro = true; banner('Your changes aren’t being saved: your account isn’t allowed to edit. Ask the owner to check the team list.'); }
+  else toast('Couldn’t save that change. Check your connection.');
+}
+hooks.persist = persist;
+
+export function canEdit() {
+  if (!S.ready) { toast('Still loading your items…'); return false; }
+  if (S.ro) { toast('This tracker is view-only for you.'); return false; }
+  return true;
+}
+
+function markReady() { if (!S.ready && S.loaded.items) { S.ready = true; clearTimeout(S.timer); if (!S.ro) banner(''); } }
+
+/* ---------- Supabase ---------- */
+async function sbLoad() {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from('records').select('coll,id,data').order('coll').order('id').range(from, from + 999);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  for (const k of COLLS) C[k].clear();
+  for (const r of rows) if (C[r.coll]) setDoc(r.coll, r.id, r.data || {});
+  // Re-apply this browser's own writes that haven't been confirmed yet.
+  for (const p in S.latest) { const i = p.indexOf('/'), c = p.slice(0, i), id = p.slice(i + 1); if (!C[c]) continue; if (S.latest[p] === null) C[c].delete(id); else setDoc(c, id, S.latest[p]); }
+}
+function sbSubscribe() {
+  S.chan = sb.channel('records-live')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, p => {
+      const row = p.eventType === 'DELETE' ? p.old : p.new;
+      if (!row || !C[row.coll]) return;
+      if ((row.coll + '/' + row.id) in S.latest) return; // a newer local change is on its way
+      if (p.eventType === 'DELETE') C[row.coll].delete(row.id); else setDoc(row.coll, row.id, row.data || {});
+      hooks.sched();
+    })
+    .subscribe(status => { if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') banner('Live updates paused. Reload to see other people’s latest changes.'); });
+}
+// After the first sign-in, offer to move anything saved in this browser up to Supabase.
+function offerLocalUpload() {
+  const d = LS.get(LOCAL_KEY, {});
+  const n = (d.items || []).length;
+  if (C.items.size || !n || LS.get('fl-uploaded', false)) return;
+  const b = $('#banner');
+  b.innerHTML = `${esc(`This browser has ${n} item${n === 1 ? '' : 's'} saved from before you connected Supabase.`)} <button class="btn sm" id="upLocal">Upload them</button> <button class="btn sm ghost" id="upSkip">Not now</button>`;
+  b.hidden = false;
+  $('#upSkip').onclick = () => { LS.set('fl-uploaded', true); banner(''); };
+  $('#upLocal').onclick = async () => {
+    $('#upLocal').disabled = true;
+    const rows = [];
+    for (const k of COLLS) for (const o of d[k] || []) if (o && o.id) { const { id, ...data } = o; rows.push({ coll: k, id: String(id), data }); }
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await sb.from('records').upsert(rows.slice(i, i + 500));
+      if (error) { banner('Upload failed: ' + error.message); return; }
+    }
+    LS.set('fl-uploaded', true);
+    await sbLoad();
+    banner('');
+    toast(`Uploaded ${n} item${n === 1 ? '' : 's'}`);
+    hooks.sched();
+  };
+}
+function startSupabase() {
+  S.mode = 'sb';
+  clearTimeout(S.timer);
+  watchAuth(async () => {
+    S.ro = false;
+    try {
+      sbSubscribe();
+      await sbLoad();
+      S.ready = true;
+      banner('');
+      hooks.sched();
+      offerLocalUpload();
+    } catch (e) {
+      banner('Couldn’t load your items: ' + (e.message || 'check your connection') + '. Reload to try again.');
+    }
+  }, () => {
+    if (S.chan) { sb.removeChannel(S.chan); S.chan = null; }
+    for (const k of COLLS) C[k].clear();
+    S.ready = false;
+    S.latest = {}; S.next = {}; S.busy = {};
+    hooks.sched();
+  });
+}
+
+/* ---------- start-up ---------- */
+export async function initStore() {
+  S.timer = setTimeout(() => { if (!S.ready) banner('Your saved items can’t be reached yet. Still trying…'); }, 10000);
+  if (!window.claude && sb) { startSupabase(); return; }
+  let db = null;
+  try { if (window.claude && window.claude.use) db = await window.claude.use('db'); } catch (e) { db = null; }
+  if (!db) {
+    clearTimeout(S.timer);
+    S.mode = 'local';
+    loadLocal();
+    S.ready = true;
+    if (window.claude) banner('Saving in this browser only.');
+    hooks.sched();
+    return;
+  }
+  S.db = db;
+  S.mode = 'db';
+  for (const coll of COLLS) {
+    db.collection(coll).onSnapshot(snap => {
+      const m = C[coll];
+      m.clear();
+      for (const d of snap.docs) setDoc(coll, d.id, d.data());
+      for (const p in S.latest) {
+        const [c, id] = p.split('/');
+        if (c !== coll) continue;
+        const v = S.latest[p];
+        if (v === null) m.delete(id); else setDoc(coll, id, v);
+      }
+      if (!snap.metadata.fromCache) S.loaded[coll] = true;
+      markReady();
+      hooks.sched();
+    }, () => {
+      S.loaded[coll] = true;
+      markReady();
+      if (coll === 'items') banner('Your saved items couldn’t be loaded. Reload to try again.');
+    });
+  }
+}

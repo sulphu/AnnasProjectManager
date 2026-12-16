@@ -1,0 +1,12 @@
+/* Suggestion list shown while typing #tags, @people and dates. */
+#ac {
+  position: fixed; z-index: 400; max-height: 300px; overflow-y: auto; padding: 4px;
+  border-radius: 12px; background: var(--glass-solid);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow: inset 0 0 0 .5px var(--line), 0 14px 36px -14px var(--sh);
+}
+.aco { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.aco span:first-child { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aco .mu { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aco:hover { background: var(--fill2); }
+.aco[aria-selected=true] { background: color-mix(in srgb, var(--acc) 12%, transparent); }

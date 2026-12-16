@@ -1,0 +1,29 @@
+/* One colour per view, so panes are easy to tell apart.
+   Each pane re-points --acc at its view colour, so progress bars, today lines,
+   focus rings and Gantt bars inside it pick the colour up automatically. */
+[data-view=overview], [data-v=overview] { --vc: light-dark(#5753d0, #9b98ff); }
+[data-view=projects], [data-v=projects] { --vc: light-dark(#0a66d8, #5aa0ff); }
+[data-view=tickets], [data-v=tickets] { --vc: light-dark(#087a70, #3cc8b4); }
+[data-view=board], [data-v=board] { --vc: light-dark(#b04e0c, #ff9a4d); }
+[data-view=gantt], [data-v=gantt] { --vc: light-dark(#8a3fd1, #c08bff); }
+[data-view=calendar], [data-v=calendar] { --vc: light-dark(#c02f5a, #ff7aa0); }
+
+/* Panes */
+.pane[data-view] { --acc: var(--vc); }
+.pane[data-view] .ph { background: color-mix(in srgb, var(--vc) 7%, transparent); }
+.pane[data-view] .ph h2 { display: flex; align-items: center; gap: 8px; }
+.pane[data-view] .ph h2::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--vc); flex: none; }
+.pane[data-view] .seg button[aria-pressed=true], .pane[data-view] .btabs [role=tab][aria-selected=true] { color: var(--vc); }
+.pane[data-view=board] .kcol, .pane[data-view=calendar] .cd { background: color-mix(in srgb, var(--vc) 5%, transparent); }
+.pane[data-view=calendar] .cd.out { background: var(--fill); }
+.pane[data-view] .rows li:hover, .pane[data-view] .trow:hover, .pane[data-view] .prow:hover, .pane[data-view] .tbl tbody tr:hover td { background: color-mix(in srgb, var(--vc) 6%, transparent); }
+
+/* Top bar tabs: a coloured dot per view, coloured text on the active one */
+#nav button { display: inline-flex; align-items: center; gap: 7px; }
+#nav button::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--vc); opacity: .75; }
+#nav button[aria-current=page] { color: var(--vc); }
+#nav button[aria-current=page]::before { opacity: 1; }
+
+/* "N hidden by filter" notice in the filter bar */
+.pill.warn { background: color-mix(in srgb, var(--wa) 14%, transparent); }
+.pill.warn button { color: var(--wa); padding-right: 10px; }

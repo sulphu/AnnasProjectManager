@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anna's project planner</title>
+<meta name="claude:search" content="A project and ticket tracker with projects, sub-projects, tasks and sub-tasks, each with its own dates, progress, people and #tags. Open up to three views side by side: overview, project tree, ticket table, kanban board with filtered columns, Gantt chart and calendar. Light, minimal frosted-glass look in the style of Apple's Liquid Glass, Linear or Things.">
+<link rel="stylesheet" href="./src/styles.css">
+<link rel="stylesheet" href="./src/colours.css">
+<link rel="stylesheet" href="./src/autocomplete.css">
+<link rel="stylesheet" href="./src/auth.css">
+<script>
+  // Label table cells for the stacked phone layout.
+  new MutationObserver(() => { for (const c of document.querySelectorAll('.stack td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || ''; } }).observe(document, { childList: true, subtree: true });
+</script>
+</head>
+<body>
+<header class="top glass">
+  <div class="brand"><span class="mark" aria-hidden="true"></span>Anna's project planner</div>
+  <nav id="nav" class="seg" aria-label="View in the active pane"></nav>
+  <div class="acts">
+    <button class="ib" id="splitBtn" data-act="split" aria-label="Open another pane side by side" title="Split view ( \ )"></button>
+    <button class="btn pri" data-act="newTask">New</button>
+    <button class="ib" id="setBtn" data-act="settings" aria-label="Settings and data"></button>
+  </div>
+</header>
+<div class="fbar">
+  <div class="qwrap glass">
+    <span id="qIcon"></span>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder='Filter every pane: #EPACC  @Vicky  due<24/12/2026  is:open' aria-label="Filter every pane">
+    <button class="ib xs" id="helpBtn" data-act="help" aria-label="Filter syntax help"></button>
+  </div>
+  <button class="chip" id="hideBtn" data-act="hide" aria-pressed="false">Hide done</button>
+  <button class="chip" data-act="saveFilter">Save filter</button>
+  <div class="pills" id="pills"></div>
+</div>
+<div id="banner" hidden></div>
+<main id="main"></main>
+<aside id="drawer" class="glass" hidden aria-label="Item details"></aside>
+<div id="modal" hidden><div class="mcard glass" id="mcard" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="glass" hidden role="status"></div>
+<div id="tip" hidden></div>
+<datalist id="plist"></datalist><datalist id="tlist"></datalist>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

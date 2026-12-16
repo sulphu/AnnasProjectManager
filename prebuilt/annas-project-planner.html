@@ -1,0 +1,1888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anna's project planner</title>
+<meta name="claude:search" content="A project and ticket tracker with projects, sub-projects, tasks and sub-tasks, each with its own dates, progress, people and #tags. Open up to three views side by side: overview, project tree, ticket table, kanban board with filtered columns, Gantt chart and calendar. Light, minimal frosted-glass look in the style of Apple's Liquid Glass, Linear or Things.">
+<style>
+/* Anna's project planner — light, minimal glass. One accent, used sparingly. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f5f5f7, #0d0d0f);
+  --bg2: light-dark(#fbfbfc, #131316);
+  --ink: light-dark(#1d1d1f, #f2f2f4);
+  --mu: light-dark(#6c6c73, #9d9da6);
+  --line: light-dark(rgba(0, 0, 0, .07), rgba(255, 255, 255, .08));
+  --fill: light-dark(rgba(0, 0, 0, .028), rgba(255, 255, 255, .04));
+  --fill2: light-dark(rgba(0, 0, 0, .05), rgba(255, 255, 255, .08));
+  --surface: light-dark(rgba(255, 255, 255, .9), rgba(255, 255, 255, .06));
+  --glass: light-dark(rgba(255, 255, 255, .58), rgba(28, 28, 32, .58));
+  --glass-solid: light-dark(rgba(255, 255, 255, .86), rgba(26, 26, 30, .9));
+  --opaque: light-dark(#fbfbfc, #1b1b1f);
+  --hi: light-dark(rgba(255, 255, 255, .95), rgba(255, 255, 255, .07));
+  --acc: light-dark(#0a66d8, #4b95ff);
+  --ok: light-dark(#1a7f37, #34c759);
+  --wa: light-dark(#a34d00, #ff9f0a);
+  --bd: light-dark(#cf1124, #ff6b6b);
+  --sh: light-dark(rgba(0, 0, 0, .1), rgba(0, 0, 0, .5));
+  --r: 18px;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; color: var(--ink);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  background: linear-gradient(180deg, var(--bg2), var(--bg)) fixed;
+  -webkit-font-smoothing: antialiased; overflow-x: clip;
+  display: flex; flex-direction: column;
+}
+h1, h2, h3 { margin: 0; letter-spacing: -.01em; font-weight: 600; }
+h3 { font-size: 14px; margin-bottom: 8px; }
+p { margin: 0; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; background: var(--fill2); padding: 1px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Glass: a thin bright edge, soft blur, almost no shadow. */
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  border-radius: var(--r);
+  box-shadow: inset 0 0 0 .5px var(--line), inset 0 1px 0 var(--hi), 0 1px 2px rgba(0, 0, 0, .03), 0 10px 30px -18px var(--sh);
+}
+@media (prefers-reduced-transparency: reduce) { .glass { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* Controls */
+button, input, select, textarea { font: inherit; color: inherit; }
+input, select, textarea { font-size: 14px; min-height: 36px; padding: 7px 11px; border: 0; border-radius: 10px; background: var(--fill2); outline: none; width: 100%; }
+textarea { resize: vertical; line-height: 1.45; }
+input:focus, select:focus, textarea:focus { background: var(--surface); box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc) 45%, transparent); }
+input[type=checkbox] { width: 16px; height: 16px; min-height: 0; padding: 0; accent-color: var(--acc); background: none; }
+input[type=range] { padding: 0; background: none; accent-color: var(--acc); box-shadow: none; }
+:focus-visible { outline: 2px solid var(--acc) !important; outline-offset: 2px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--fill2); font-weight: 500; cursor: pointer; white-space: nowrap; color: var(--ink); text-decoration: none; }
+.btn:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.btn.sm { height: 30px; padding: 0 11px; font-size: 13px; border-radius: 8px; }
+.btn.ghost { background: transparent; }
+.btn.ghost:hover { background: var(--fill2); }
+.btn.pri { background: var(--ink); color: var(--bg2); }
+.btn.pri:hover { background: color-mix(in srgb, var(--ink) 85%, transparent); }
+.btn.danger { color: var(--bd); background: transparent; }
+.btn.armed { background: var(--bd); color: #fff; }
+.ib { width: 32px; height: 32px; border: 0; border-radius: 9px; background: transparent; display: inline-grid; place-items: center; cursor: pointer; padding: 0; flex: none; color: var(--ink); }
+.ib:hover { background: var(--fill2); }
+.ib:disabled { opacity: .35; cursor: default; }
+.ib.sm { width: 28px; height: 28px; }
+.ib.xs { width: 24px; height: 24px; border-radius: 7px; }
+svg.i { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ib.xs svg.i { width: 14px; height: 14px; }
+.mini { border: 0; background: var(--fill2); border-radius: 7px; padding: 2px 9px; font-size: 13px; cursor: pointer; min-height: 26px; white-space: nowrap; }
+.mini:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.chip { border: 0; background: transparent; border-radius: 8px; padding: 0 10px; height: 30px; font-size: 13px; font-weight: 500; color: var(--mu); cursor: pointer; white-space: nowrap; }
+.chip:hover { background: var(--fill2); color: var(--ink); }
+.chip[aria-pressed=true] { background: var(--ink); color: var(--bg2); }
+.seg { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--fill2); overflow-x: auto; scrollbar-width: none; flex: none; }
+.seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: none; font-size: 13px; font-weight: 500; color: var(--mu); cursor: pointer; white-space: nowrap; flex: none; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed=true], .seg button[aria-current=page] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 .5px var(--line), 0 1px 3px rgba(0, 0, 0, .08); }
+@media (pointer: coarse) {
+  .btn, .btn.sm { height: 44px; } .ib, .ib.sm { width: 44px; height: 44px; } .seg button { height: 40px; } .chip { height: 40px; }
+  input, select, textarea { font-size: 16px; min-height: 44px; } .mini { min-height: 36px; }
+}
+.mu { color: var(--mu); } .sm { font-size: 13px; } .nw { white-space: nowrap; } .sp { flex: 1; } .bd { color: var(--bd); }
+
+/* Chrome */
+.top { flex: none; margin: 10px 12px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 7px 8px 7px 16px; border-radius: 16px; position: relative; z-index: 20; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
+.mark { width: 16px; height: 16px; border-radius: 5px; background: var(--ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+.top nav { margin: 0 auto; }
+.acts { display: flex; gap: 4px; align-items: center; }
+@media (max-width: 860px) { .top nav { order: 3; flex: 1 1 100%; margin: 0; } .acts { margin-left: auto; } }
+.fbar { flex: none; margin: 10px 12px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.qwrap { flex: 1 1 340px; position: relative; display: flex; align-items: center; border-radius: 12px; }
+.qwrap > svg { position: absolute; left: 12px; color: var(--mu); pointer-events: none; }
+.qwrap input { background: transparent; padding-left: 36px; padding-right: 34px; border-radius: 12px; }
+.qwrap input:focus { background: transparent; }
+.qwrap .ib { position: absolute; right: 6px; color: var(--mu); }
+.pills { display: flex; gap: 4px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; border-radius: 8px; background: var(--fill2); }
+.pill button { border: 0; background: none; cursor: pointer; font-size: 13px; padding: 4px 4px 4px 10px; font-weight: 500; }
+.pill .x { padding: 4px 8px; color: var(--mu); }
+#banner { flex: none; margin: 8px 12px 0; padding: 8px 14px; border-radius: 10px; font-size: 13px; color: var(--mu); background: var(--fill2); }
+
+/* Panes */
+main { flex: 1; min-height: 0; display: flex; gap: 0; padding: 12px; }
+.pane { flex: var(--w, 1) 1 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; transition: box-shadow .15s; }
+main.multi .pane.act { box-shadow: inset 0 0 0 .5px var(--line), inset 0 1px 0 var(--hi), 0 0 0 1.5px color-mix(in srgb, var(--acc) 40%, transparent), 0 10px 30px -18px var(--sh); }
+.ph { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 18px; border-bottom: .5px solid var(--line); flex-wrap: wrap; min-height: 52px; }
+.ph h2 { font-size: 16px; margin-right: 4px; white-space: nowrap; }
+.tools { display: flex; gap: 4px; align-items: center; flex: 1; flex-wrap: wrap; }
+.pbody { flex: 1; overflow: auto; padding: 14px 18px 20px; }
+.pane.fill .pbody { display: flex; flex-direction: column; overflow: hidden; padding: 12px; }
+.split { flex: none; width: 12px; cursor: col-resize; position: relative; touch-action: none; }
+.split::after { content: ''; position: absolute; top: 50%; left: 50%; width: 4px; height: 40px; border-radius: 2px; background: var(--line); transform: translate(-50%, -50%); transition: background .15s, height .15s; }
+.split:hover::after, .split:focus-visible::after, body.resizing .split::after { background: var(--acc); height: 64px; }
+body.resizing { cursor: col-resize; user-select: none; }
+@media (max-width: 900px) {
+  body { display: block; height: auto; }
+  main { display: block; padding: 12px; }
+  .pane { margin-bottom: 12px; }
+  .pane.fill { height: 78vh; }
+  .split { display: none; }
+  .hint { display: none; }
+}
+
+/* Shared bits */
+.av { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: light-dark(#e4e4e9, #34343b); color: var(--ink); font-size: 12px; font-weight: 600; flex: none; box-shadow: 0 0 0 2px var(--bg2); }
+.avs { display: inline-flex; } .avs .av + .av { margin-left: -6px; }
+.tag { border: 0; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 1px 7px; border-radius: 6px; background: var(--fill2); color: var(--mu); cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tag:hover { color: var(--ink); }
+.st { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.st::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--mu)); }
+.st-todo { --c: light-dark(#b8b8be, #5a5a62); } .st-doing { --c: var(--acc); } .st-review { --c: var(--wa); } .st-done { --c: var(--ok); }
+.pr { font-size: 13px; font-weight: 500; white-space: nowrap; } .pr-high { color: var(--wa); } .pr-urgent { color: var(--bd); }
+.ty { font-size: 13px; color: var(--mu); white-space: nowrap; }
+.due { font-size: 13px; white-space: nowrap; color: var(--mu); } .due.od { color: var(--bd); font-weight: 500; }
+span.pb { display: inline-block; width: 56px; height: 4px; border-radius: 2px; background: var(--fill2); overflow: hidden; vertical-align: middle; flex: none; padding: 0; }
+span.pb i { display: block; height: 100%; background: var(--acc); border-radius: 2px; }
+.ck { position: relative; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid light-dark(#c2c2c8, #55555d); background: none; padding: 0; display: grid; place-items: center; cursor: pointer; flex: none; }
+.ck::after { content: ''; position: absolute; inset: -12px; }
+.ck svg { width: 11px; height: 11px; opacity: 0; stroke: #fff; stroke-width: 3; fill: none; }
+.ck:hover { border-color: var(--ok); }
+.ck.on { background: var(--ok); border-color: var(--ok); } .ck.on svg { opacity: 1; }
+.isdone .ttl, .isdone .ct, .isdone .t1, .cc.isdone span { text-decoration: line-through; color: var(--mu); }
+.empty { text-align: center; display: grid; gap: 12px; justify-items: center; padding: 48px 16px; }
+.empty p { color: var(--mu); max-width: 44ch; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-bottom: .5px solid var(--line); cursor: pointer; border-radius: 8px; }
+.rows li:last-child { border-bottom: 0; } .rows li:hover { background: var(--fill); }
+.rt { flex: 1; display: flex; flex-direction: column; }
+.t1 { font-weight: 500; } .t2 { display: block; font-size: 13px; color: var(--mu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Overview */
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); margin-bottom: 18px; border-bottom: .5px solid var(--line); }
+.figs > div { padding: 4px 0 16px; }
+.fn { font-size: 34px; font-weight: 600; letter-spacing: -.03em; line-height: 1; }
+.fl { color: var(--mu); font-size: 13px; margin-top: 6px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 24px 32px; }
+.prow { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border-bottom: .5px solid var(--line); cursor: pointer; border-radius: 8px; }
+.prow:last-child { border-bottom: 0; } .prow:hover { background: var(--fill); }
+.pl { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mu); flex: none; }
+.wl { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 24px minmax(60px, 110px) minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px; width: 100%; cursor: pointer; border-radius: 8px; }
+.wl:hover { background: var(--fill); } .wl:focus-visible { outline: 2px solid var(--acc); }
+.wb { height: 4px; border-radius: 2px; background: var(--fill2); overflow: hidden; } .wb i { display: block; height: 100%; background: var(--ink); opacity: .55; border-radius: 2px; }
+.wc { font-size: 13px; color: var(--mu); white-space: nowrap; }
+.tcloud { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Projects tree */
+.tree { margin: -6px -8px; }
+.trow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 180px) 64px 110px 96px 180px; align-items: center; gap: 12px; padding: 7px 8px; border-bottom: .5px solid var(--line); cursor: pointer; border-radius: 8px; }
+.trow:last-child { border-bottom: 0; } .trow:hover { background: var(--fill); } .trow.dim { opacity: .5; }
+.tl1 { display: flex; align-items: center; gap: 8px; padding-left: calc(var(--d) * 22px); }
+.tmeta { display: contents; }
+.tl2 { display: flex; gap: 4px; flex-wrap: wrap; } .tl3 { display: flex; } .tl5 { display: flex; align-items: center; gap: 8px; font-size: 13px; } .tl6 { display: flex; gap: 4px; justify-content: flex-end; }
+.chev { width: 22px; height: 22px; border: 0; background: none; padding: 0; display: grid; place-items: center; cursor: pointer; color: var(--mu); flex: none; border-radius: 6px; }
+.chev:hover { background: var(--fill2); }
+.chev svg { width: 13px; height: 13px; transition: transform .15s; } .chev.o svg { transform: rotate(90deg); }
+.ttl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-project .ttl { font-weight: 600; font-size: 15px; } .lv-subproject .ttl { font-weight: 600; } .lv-subtask .ttl { color: var(--mu); }
+@media (hover: hover) { .trow .tl6 { opacity: 0; } .trow:hover .tl6, .trow:focus-within .tl6 { opacity: 1; } }
+/* Narrow panes and phones: stack the details under the title */
+.pbody { container-type: inline-size; }
+@container (max-width: 780px) {
+  .trow { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .tl1 { flex: 1 1 100%; }
+  .tmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-left: calc(var(--d) * 22px + 56px); width: 100%; }
+  .tl6 { justify-content: flex-start; }
+  .tl4:empty, .tl2:empty { display: none; }
+}
+
+/* Tickets */
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th, .tbl td { padding: 9px 8px; border-bottom: .5px solid var(--line); text-align: left; vertical-align: middle; }
+.tbl th { position: sticky; top: -14px; background: var(--opaque); z-index: 1; }
+.tbl tbody tr { cursor: pointer; } .tbl tbody tr:hover td { background: var(--fill); }
+.tbl tr.sel td { background: color-mix(in srgb, var(--acc) 7%, transparent); }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.sorth { all: unset; cursor: pointer; font-size: 13px; color: var(--mu); font-weight: 500; white-space: nowrap; }
+.sorth:focus-visible { outline: 2px solid var(--acc); }
+.tbl .t1 { display: block; max-width: 340px; }
+.tgs { display: flex; gap: 4px; flex-wrap: wrap; max-width: 220px; }
+.pcell { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.bulk { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; margin-bottom: 12px; border-radius: 12px; background: var(--fill2); }
+.bulk select, .bulk input { width: auto; flex: 0 1 150px; min-height: 30px; padding: 4px 9px; font-size: 13px; background: var(--surface); }
+@container (max-width: 600px) {
+  .stack thead { display: none; } .stack tr { display: grid; padding-block: 8px; border-bottom: .5px solid var(--line); }
+  .stack td { display: flow-root; border: 0; padding: 3px 8px; padding-inline-start: 8.5em; text-align: start; }
+  .stack td::before { content: attr(data-l); float: inline-start; width: 7.5em; margin-inline-start: -8em; color: var(--mu); font-size: 13px; }
+  .stack td:empty { display: none; }
+}
+
+/* Board */
+.btabs { display: flex; gap: 2px; flex-wrap: wrap; align-items: center; }
+.btabs [role=tab] { border: 0; background: none; padding: 0 10px; height: 28px; border-radius: 8px; font-weight: 500; font-size: 13px; cursor: pointer; color: var(--mu); }
+.btabs [role=tab]:hover { color: var(--ink); }
+.btabs [role=tab][aria-selected=true] { color: var(--ink); background: var(--fill2); }
+.kb { flex: 1; min-height: 0; display: flex; gap: 10px; overflow: auto; align-items: flex-start; padding-bottom: 4px; }
+.kcol { flex: 0 0 276px; padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 100%; border-radius: 14px; background: var(--fill); }
+.kcol.hov, .cd.hov { box-shadow: inset 0 0 0 1.5px var(--acc); }
+.kcol.over .kc { color: var(--bd); font-weight: 600; }
+.kaddcol { flex-basis: 160px; align-items: center; justify-content: center; border: 1px dashed var(--line); background: none; color: var(--mu); font-weight: 500; cursor: pointer; min-height: 120px; }
+.kaddcol:hover { color: var(--ink); background: var(--fill); }
+.kh { display: flex; align-items: center; gap: 8px; padding: 0 0 0 4px; }
+.kn { font-weight: 600; font-size: 13px; } .kc { color: var(--mu); font-size: 13px; white-space: nowrap; } .kh .ib { margin-left: auto; }
+.kq { font-size: 13px; color: var(--mu); padding: 0 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.kbody { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 48px; padding: 2px; margin: -2px; }
+.card { background: var(--surface); border-radius: 11px; padding: 10px 11px; cursor: grab; box-shadow: 0 0 0 .5px var(--line), 0 1px 2px rgba(0, 0, 0, .04); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; display: flex; flex-direction: column; gap: 5px; }
+.card:hover { box-shadow: 0 0 0 .5px var(--line), 0 4px 14px -6px var(--sh); }
+.c1 { display: flex; gap: 6px; align-items: center; font-size: 13px; flex-wrap: wrap; }
+.ct { font-weight: 500; line-height: 1.3; }
+.card .tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.c3 { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.card span.pb { width: 100%; }
+.kadd input { background: transparent; min-height: 32px; font-size: 13px; }
+.kadd input:hover { background: var(--fill2); }
+.dghost { position: fixed; top: 0; left: 0; z-index: 200; pointer-events: none; box-shadow: 0 0 0 .5px var(--line), 0 20px 40px -12px var(--sh) !important; }
+.dragging { opacity: .3; }
+body.dragmode { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+
+/* Gantt */
+.gwrap { flex: 1; min-height: 0; overflow: auto; border-radius: 12px; box-shadow: inset 0 0 0 .5px var(--line); }
+.gin { position: relative; width: calc(var(--lw) + var(--W)); min-height: 100%; }
+.ghd { position: sticky; top: 0; z-index: 5; display: flex; height: 48px; border-bottom: .5px solid var(--line); }
+.ghd .gc { position: sticky; left: 0; z-index: 6; width: var(--lw); flex: none; display: flex; align-items: flex-end; padding: 0 12px 7px; font-size: 13px; color: var(--mu); background: var(--opaque); border-right: .5px solid var(--line); }
+.gsc { position: relative; width: var(--W); flex: none; background: var(--opaque); }
+.gmo { position: absolute; top: 6px; font-size: 13px; font-weight: 600; padding-left: 6px; border-left: .5px solid var(--line); height: 42px; white-space: nowrap; }
+.gtk { position: absolute; bottom: 6px; font-size: 13px; color: var(--mu); white-space: nowrap; } .gtk.we { opacity: .55; }
+.gov { position: absolute; top: 48px; bottom: 0; left: var(--lw); width: var(--W); pointer-events: none; }
+.gwe { position: absolute; top: 0; bottom: 0; background: var(--fill); }
+.gtd { position: absolute; top: 0; bottom: 0; width: 1.5px; margin-left: -.75px; background: var(--acc); opacity: .7; }
+.gtdl { position: absolute; top: 4px; font-size: 12px; font-weight: 600; color: var(--acc); transform: translateX(-50%); }
+.gr { display: flex; height: 38px; border-bottom: .5px solid var(--line); position: relative; } .gr.dim { opacity: .5; }
+.gl { position: sticky; left: 0; z-index: 3; width: var(--lw); flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px 0 calc(6px + var(--d) * 16px); background: var(--opaque); cursor: pointer; border-right: .5px solid var(--line); }
+.gl:hover { background: light-dark(rgba(245, 245, 247, .98), rgba(36, 36, 41, .98)); }
+.gl .ttl { font-size: 13px; }
+.gt { position: relative; width: var(--W); flex: none; }
+.gh { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 12px; font-size: 13px; color: var(--mu); opacity: 0; cursor: copy; } .gt:hover .gh { opacity: 1; }
+.gb { --c: var(--acc); position: absolute; top: 10px; height: 18px; border-radius: 6px; background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--c) 40%, transparent); cursor: grab; overflow: hidden; touch-action: none; }
+.gb i { height: 100%; background: var(--c); opacity: .85; }
+.t-project { --c: var(--ink); } .t-subtask { --c: var(--mu); }
+.gb.od { box-shadow: inset 0 0 0 1.5px var(--bd); } .gb.dn { opacity: .5; }
+.gb .h { position: absolute; top: 0; bottom: 0; width: 9px; cursor: ew-resize; } .gb .hl { left: 0; } .gb .hr { right: 0; }
+.gm { --c: var(--acc); position: absolute; top: 13px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); background: var(--c); border-radius: 2px; cursor: grab; touch-action: none; }
+.gsum { position: absolute; top: 17px; height: 4px; border-radius: 2px; background: var(--fill2); }
+.gx { position: absolute; top: 10px; font-size: 13px; color: var(--mu); white-space: nowrap; pointer-events: none; }
+#tip { position: fixed; z-index: 300; pointer-events: none; background: var(--ink); color: var(--bg2); font-size: 13px; padding: 4px 9px; border-radius: 7px; white-space: nowrap; }
+
+/* Calendar */
+.calw { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 18px; align-items: start; }
+@container (max-width: 820px) { .calw { grid-template-columns: minmax(0, 1fr); } }
+.wk, .calg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wk div { font-size: 13px; color: var(--mu); padding: 0 6px 6px; }
+.cd { min-height: 104px; border-radius: 10px; background: var(--fill); padding: 5px; display: flex; flex-direction: column; gap: 3px; }
+.cd.out { opacity: .45; }
+.cdh { display: flex; align-items: center; gap: 4px; }
+.cdh .dn { font-size: 13px; font-weight: 500; padding: 0 6px; border-radius: 6px; line-height: 22px; }
+.cd.td .cdh .dn { background: var(--acc); color: #fff; }
+.cdh .cnt { display: none; font-size: 13px; color: var(--mu); }
+.cdh .plus { margin-left: auto; opacity: 0; } .cd:hover .plus, .cd:focus-within .plus { opacity: 1; }
+@media (hover: none) { .cdh .plus { opacity: 1; } }
+.cc { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 2px 7px; border-radius: 7px; background: var(--surface); box-shadow: 0 0 0 .5px var(--line); white-space: nowrap; overflow: hidden; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cc span { overflow: hidden; text-overflow: ellipsis; }
+.cc::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--c, var(--acc)); flex: none; }
+.cc.od { color: var(--bd); }
+.more { border: 0; background: none; font-size: 13px; color: var(--mu); text-align: left; cursor: pointer; padding: 1px 6px; }
+.uns { display: flex; flex-direction: column; gap: 6px; }
+@container (max-width: 460px) { .cd { min-height: 54px; } .cd .cc, .cd .more { display: none; } .cdh .cnt { display: block; } .cdh .plus { display: none; } .wk, .calg { gap: 2px; } }
+
+/* Drawer */
+#drawer { position: fixed; top: 10px; right: 10px; bottom: 10px; width: min(460px, calc(100vw - 20px)); z-index: 40; overflow-y: auto; padding: 14px 18px 22px; display: flex; flex-direction: column; gap: 14px; background: var(--glass-solid); box-shadow: inset 0 0 0 .5px var(--line), inset 0 1px 0 var(--hi), 0 20px 60px -20px var(--sh); }
+#drawer > * { flex: none; }
+.dh { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.crumbb { all: unset; cursor: pointer; font-size: 13px; color: var(--mu); } .crumbb:hover { color: var(--ink); }
+.dtitle { font-size: 21px; font-weight: 600; letter-spacing: -.015em; background: none; padding: 2px 0; resize: none; overflow: hidden; min-height: 0; border-radius: 6px; }
+.dtitle:focus { background: var(--fill2); box-shadow: none; padding: 2px 6px; }
+.dgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dgrid label, .fld { display: grid; gap: 4px; font-size: 13px; color: var(--mu); }
+.dgrid select, .dgrid input, .fld input, .fld select { color: var(--ink); }
+.dprog { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--mu); }
+.dprog input[type=range] { flex: 1 1 160px; min-height: 28px; }
+.dprog output { font-weight: 600; color: var(--ink); width: 40px; }
+.inl { display: inline-flex !important; align-items: center; gap: 6px; }
+.dsec { display: grid; gap: 8px; } .dl { font-size: 13px; color: var(--mu); font-weight: 500; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chips input, .chips select { flex: 1 1 140px; width: auto; min-height: 30px; padding: 4px 10px; font-size: 13px; }
+.chipx { display: inline-flex; align-items: center; gap: 6px; padding: 2px 2px 2px 8px; border-radius: 8px; background: var(--fill2); font-size: 13px; }
+.chipx .av { width: 20px; height: 20px; font-size: 11px; margin-left: -5px; box-shadow: none; }
+.chipx.bdx { color: var(--bd); }
+.chipx > button:last-child { border: 0; background: none; cursor: pointer; width: 22px; height: 22px; border-radius: 6px; color: var(--mu); padding: 0; font-size: 15px; line-height: 1; }
+.chipx > button:last-child:hover { background: var(--fill2); color: var(--ink); }
+.lnk { all: unset; cursor: pointer; }
+.rows.sm li { padding: 6px 4px; }
+.kadd2 { display: flex; gap: 6px; } .kadd2 select { width: auto; flex: none; }
+.cm { padding: 8px 10px; border-radius: 10px; background: var(--fill); font-size: 13px; } .cm p { margin-top: 2px; white-space: pre-wrap; font-size: 14px; }
+#dCm { display: grid; gap: 6px; justify-items: end; }
+.dfoot { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 12px; border-top: .5px solid var(--line); }
+
+/* Modal, toast */
+#modal { position: fixed; inset: 0; z-index: 60; background: light-dark(rgba(0, 0, 0, .1), rgba(0, 0, 0, .45)); display: grid; place-items: start center; padding: 9vh 12px; overflow: auto; }
+.mcard { width: min(600px, 100%); padding: 20px; display: grid; gap: 14px; background: var(--glass-solid); }
+.mcard h2 { font-size: 17px; }
+.mfoot { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.big { font-size: 17px !important; min-height: 48px !important; }
+.ce fieldset { border: .5px solid var(--line); border-radius: 12px; padding: 8px 12px 12px; margin: 0; display: grid; gap: 10px; }
+.ce legend { font-size: 13px; color: var(--mu); padding: 0 6px; }
+.row3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.ins { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.ins select, .ins input { width: auto; flex: 0 1 140px; min-height: 30px; padding: 4px 9px; font-size: 13px; }
+.help { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 14px; }
+.plist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; } .plist li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+#toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 250; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; border-radius: 12px; font-size: 13px; max-width: calc(100vw - 24px); background: var(--glass-solid); min-height: 42px; }
+</style>
+<script>
+  // Label table cells for the stacked phone layout.
+  new MutationObserver(() => { for (const c of document.querySelectorAll('.stack td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || ''; } }).observe(document, { childList: true, subtree: true });
+</script>
+</head>
+<body>
+<header class="top glass">
+  <div class="brand"><span class="mark" aria-hidden="true"></span>Anna's project planner</div>
+  <nav id="nav" class="seg" aria-label="View in the active pane"></nav>
+  <div class="acts">
+    <button class="ib" id="splitBtn" data-act="split" aria-label="Open another pane side by side" title="Split view ( \ )"></button>
+    <button class="btn pri" data-act="newTask">New</button>
+    <button class="ib" id="setBtn" data-act="settings" aria-label="Settings and data"></button>
+  </div>
+</header>
+<div class="fbar">
+  <div class="qwrap glass">
+    <span id="qIcon"></span>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder='Filter every pane: #EPACC  @Vicky  due<24/12/2026  is:open' aria-label="Filter every pane">
+    <button class="ib xs" id="helpBtn" data-act="help" aria-label="Filter syntax help"></button>
+  </div>
+  <button class="chip" id="hideBtn" data-act="hide" aria-pressed="false">Hide done</button>
+  <button class="chip" data-act="saveFilter">Save filter</button>
+  <div class="pills" id="pills"></div>
+</div>
+<div id="banner" hidden></div>
+<main id="main"></main>
+<aside id="drawer" class="glass" hidden aria-label="Item details"></aside>
+<div id="modal" hidden><div class="mcard glass" id="mcard" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="glass" hidden role="status"></div>
+<div id="tip" hidden></div>
+<datalist id="plist"></datalist><datalist id="tlist"></datalist>
+<script>
+(() => {
+'use strict';
+
+// ---- util.js
+// Small helpers, constants and icons shared by every module.
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const clone = o => JSON.parse(JSON.stringify(o));
+
+// Dates are kept as local 'YYYY-MM-DD' strings so they compare as text.
+const pad = n => String(n).padStart(2, '0');
+const ds = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const pd = s => { const [a, b, c] = String(s).split('-').map(Number); return new Date(a, (b || 1) - 1, c || 1); };
+const T0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const addD = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ds(d); };
+const diffD = (a, b) => Math.round((pd(b) - pd(a)) / 864e5);
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const fd = s => { if (!s) return ''; const d = pd(s); return d.getDate() + ' ' + MON[d.getMonth()] + (d.getFullYear() !== T0().getFullYear() ? ' ' + d.getFullYear() : ''); };
+const fdt = t => { const d = new Date(t); return d.getDate() + ' ' + MON[d.getMonth()] + ', ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+
+// localStorage that never throws (it can be missing in sandboxed frames).
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } },
+};
+
+const TYPES = ['project', 'subproject', 'task', 'subtask'];
+const LEVEL = { project: 0, subproject: 1, task: 2, subtask: 3 };
+const TN = { project: 'Project', subproject: 'Sub-project', task: 'Task', subtask: 'Sub-task' };
+const CHILD = { project: ['subproject', 'task'], subproject: ['task'], task: ['subtask'], subtask: [] };
+const STS = ['todo', 'doing', 'review', 'done'];
+const SN = { todo: 'To do', doing: 'In progress', review: 'Review', done: 'Done' };
+const PRI = ['urgent', 'high', 'med', 'low'];
+const PN = { urgent: 'Urgent', high: 'High', med: 'Medium', low: 'Low' };
+const VIEWS = ['overview', 'projects', 'tickets', 'board', 'gantt', 'calendar'];
+const VN = { overview: 'Overview', projects: 'Projects', tickets: 'Tickets', board: 'Board', gantt: 'Gantt', calendar: 'Calendar' };
+const MAX_PANES = 3;
+
+const svg = p => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const IC = {
+  chev: svg('<path d="m9 6 6 6-6 6"/>'),
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>',
+  dots: svg('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'),
+  left: svg('<path d="m15 6-6 6 6 6"/>'),
+  right: svg('<path d="m9 6 6 6-6 6"/>'),
+  x: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+  split: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M12 4.5v15"/>'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/>'),
+  search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+  help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.4M12 17h.01"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+};
+
+// ---- state.js
+// In-memory data, UI state and the item model.
+
+// One Map per stored collection. Items are normalised on the way in.
+const C = { items: new Map(), people: new Map(), boards: new Map(), filters: new Map() };
+const I = C.items;
+
+// Derived values that change on every render.
+const M = { today: ds(T0()), gf: () => true, kids: new Map(), undo: null, drawerDirty: false };
+
+// Storage status (see store.js).
+const S = { mode: 'loading', db: null, ready: false, ro: false, latest: {}, busy: {}, next: {}, loaded: {}, own: false, timer: 0 };
+
+// Late-bound callbacks so modules don't import each other in circles.
+const hooks = { sched() {}, persist() {}, toast() {} };
+
+const ui = {
+  q: LS.get('fl-q', ''),
+  hide: LS.get('fl-hide', false),
+  col: new Set(LS.get('fl-col', [])), // collapsed tree rows, shared by every pane
+  open: null, // item shown in the details drawer
+  me: LS.get('fl-me', ''),
+  panes: [],
+  active: 0,
+  ce: null, // column being edited
+  be: null, // board being edited
+  qa: null, // quick-add context
+  lastFocus: null,
+};
+
+const DATE = /^\d{4}-\d\d-\d\d$/;
+const arr = v => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
+function norm(o) {
+  return {
+    id: o.id,
+    key: String(o.key || ''),
+    title: String(o.title || 'Untitled'),
+    type: TYPES.includes(o.type) ? o.type : 'task',
+    parent: o.parent || null,
+    status: STS.includes(o.status) ? o.status : 'todo',
+    priority: PRI.includes(o.priority) ? o.priority : 'med',
+    start: DATE.test(o.start) ? o.start : '',
+    due: DATE.test(o.due) ? o.due : '',
+    progress: Math.max(0, Math.min(100, Math.round(+o.progress || 0))),
+    auto: !!o.auto,
+    who: arr(o.who),
+    tags: arr(o.tags),
+    blockedBy: arr(o.blockedBy),
+    notes: String(o.notes || ''),
+    comments: Array.isArray(o.comments) ? o.comments.filter(c => c && typeof c === 'object') : [],
+    order: +o.order || 0,
+    created: +o.created || 0,
+    updated: +o.updated || 0,
+    doneAt: o.doneAt || '',
+  };
+}
+
+function index() {
+  const m = new Map();
+  for (const it of I.values()) {
+    const p = it.parent && I.has(it.parent) && it.parent !== it.id ? it.parent : null;
+    if (!m.has(p)) m.set(p, []);
+    m.get(p).push(it);
+  }
+  for (const a of m.values()) a.sort((x, y) => x.order - y.order || x.created - y.created);
+  M.kids = m;
+}
+const kids = id => M.kids.get(id) || [];
+function desc(id, acc = [], n = 0) { if (n > 12) return acc; for (const k of kids(id)) { acc.push(k); desc(k.id, acc, n + 1); } return acc; }
+function ancestors(it) { const a = []; let p = I.get(it.parent), n = 0; while (p && n++ < 12) { a.push(p); p = I.get(p.parent); } return a; }
+const crumb = it => ancestors(it).reverse().map(a => a.title).join(' › ');
+function prog(it, n = 0) {
+  const k = kids(it.id);
+  if (it.auto && k.length && n < 12) return Math.round(k.reduce((a, c) => a + prog(c, n + 1), 0) / k.length);
+  return it.status === 'done' ? 100 : it.progress;
+}
+const isOver = it => !!it.due && it.due < M.today && it.status !== 'done';
+const isBlocked = it => it.blockedBy.some(id => { const b = I.get(id); return b && b.status !== 'done'; });
+const hasTag = (it, t) => it.tags.some(x => x.toLowerCase() === String(t).toLowerCase());
+function nextKey() { let m = 0; for (const it of I.values()) { const n = parseInt(it.key.replace(/\D/g, '')) || 0; if (n > m) m = n; } return m + 1; }
+function setStatus(o, s) { o.status = s; if (s === 'done') { o.progress = 100; o.doneAt = M.today; } else o.doneAt = ''; }
+
+function peopleNames() {
+  const m = new Map();
+  for (const p of C.people.values()) if (p.name) m.set(String(p.name).toLowerCase(), String(p.name));
+  for (const it of I.values()) for (const w of it.who) if (!m.has(w.toLowerCase())) m.set(w.toLowerCase(), w);
+  return [...m.values()].sort((a, b) => a.localeCompare(b));
+}
+function allTags(list = [...I.values()]) { const m = new Map(); for (const it of list) for (const t of it.tags) m.set(t, (m.get(t) || 0) + 1); return m; }
+
+// Every write goes through put/del: update memory now, persist, re-render.
+function put(coll, o) {
+  o = clone(o);
+  if (coll === 'items') { o.updated = Date.now(); o = norm(o); }
+  C[coll].set(o.id, o);
+  const { id, ...d } = o;
+  hooks.persist(coll + '/' + id, d);
+  S.own = true;
+  hooks.sched();
+}
+function del(coll, id) { C[coll].delete(id); hooks.persist(coll + '/' + id, null); S.own = true; hooks.sched(); }
+const save = o => put('items', o);
+
+function ensurePerson(n) {
+  n = String(n || '').trim();
+  if (!n || [...C.people.values()].some(p => String(p.name).toLowerCase() === n.toLowerCase())) return;
+  put('people', { id: uid(), name: n });
+}
+function newItem(f) {
+  const it = norm({ ...f, id: uid(), key: 'FL-' + nextKey(), created: Date.now(), order: Date.now() });
+  put('items', it);
+  it.who.forEach(ensurePerson);
+  return it;
+}
+
+// One level of undo for moves, edits from views and deletes.
+function snap(ids) { M.undo = ids.map(id => (I.has(id) ? clone(I.get(id)) : { id, _gone: true })); }
+function undo() {
+  if (!M.undo) return;
+  for (const o of M.undo) { if (o._gone) del('items', o.id); else put('items', o); }
+  M.undo = null;
+  hooks.toast('Undone');
+}
+const saveCol = () => LS.set('fl-col', [...ui.col]);
+
+// ---- query.js
+// The filter language used by the filter bar, board columns and quick add.
+//   #tag  #"tag with spaces"  #a|#b  -#tag  @person  @none
+//   due<24/12/2026  start>=+7d  due:none  status:doing  type:task  p:high
+//   is:overdue|open|done|blocked|unscheduled|unassigned  progress<50  in:"Project"
+
+
+function tokenize(s) {
+  const out = [];
+  const re = /(-?)(?:([#@])(?:"([^"]*)"|([^\s"]+))|([a-z]+)(<=|>=|:|<|>|=)(?:"([^"]*)"|(\S+))|"([^"]*)"|(\S+))/gi;
+  let m;
+  while ((m = re.exec(s))) {
+    const neg = m[1] === '-';
+    if (m[2]) out.push({ k: m[2] === '#' ? 'tag' : 'who', v: m[3] ?? m[4], neg });
+    else if (m[5]) out.push({ k: m[5].toLowerCase(), op: m[6], v: m[7] ?? m[8], neg });
+    else out.push({ k: 'text', v: m[9] ?? m[10], neg, raw: m[0] });
+  }
+  return out;
+}
+
+// Accepts 24/12/2026, 24/12, 2026-12-24, today, tomorrow, yesterday, +3d, -1w, +2m, eow, eom.
+function parseDate(v) {
+  v = String(v || '').toLowerCase().trim();
+  const t = T0(), ts = ds(t);
+  if (v === 'today') return ts;
+  if (v === 'tomorrow') return addD(ts, 1);
+  if (v === 'yesterday') return addD(ts, -1);
+  let m = v.match(/^([+-]\d+)([dwm]?)$/);
+  if (m) {
+    const n = +m[1], u = m[2] || 'd';
+    if (u === 'm') { const d = new Date(t); d.setMonth(d.getMonth() + n); return ds(d); }
+    return addD(ts, n * (u === 'w' ? 7 : 1));
+  }
+  if (v === 'eow') return addD(ts, (7 - t.getDay()) % 7);
+  if (v === 'eom') return ds(new Date(t.getFullYear(), t.getMonth() + 1, 0));
+  m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return m[1] + '-' + pad(m[2]) + '-' + pad(m[3]);
+  m = v.match(/^(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2,4}))?$/);
+  if (m) { let y = m[3] ? +m[3] : t.getFullYear(); if (y < 100) y += 2000; return y + '-' + pad(m[2]) + '-' + pad(m[1]); }
+  return null;
+}
+
+const cmpOp = (a, op, b) => (op === '<' ? a < b : op === '<=' ? a <= b : op === '>' ? a > b : op === '>=' ? a >= b : a === b);
+
+// Turns a query string into a predicate. Terms are ANDed; "|" inside a term means OR.
+function compile(q) {
+  const tests = [];
+  for (const t of tokenize(q || '')) {
+    const vals = String(t.v || '').split('|').map(x => x.replace(/^[#@]/, '').trim().toLowerCase()).filter(Boolean);
+    if (!vals.length && t.k !== 'text') continue;
+    let f = null;
+    switch (t.k) {
+      case 'tag': f = it => it.tags.some(g => vals.includes(g.toLowerCase())); break;
+      case 'who': f = it => (vals.includes('none') ? !it.who.length : it.who.some(w => vals.includes(w.toLowerCase()))); break;
+      case 'due': case 'start': {
+        const k = t.k;
+        if (vals[0] === 'none') { f = it => !it[k]; break; }
+        const d = parseDate(t.v);
+        if (!d) break;
+        f = it => !!it[k] && cmpOp(it[k], t.op === ':' ? '=' : t.op, d);
+        break;
+      }
+      case 'status': case 's': f = it => vals.some(v => it.status === v || SN[it.status].toLowerCase() === v || (v === 'open' && it.status !== 'done')); break;
+      case 'type': f = it => vals.some(v => it.type === v || it.type.startsWith(v) || TN[it.type].toLowerCase() === v); break;
+      case 'priority': case 'p': f = it => vals.some(v => it.priority === v || PN[it.priority].toLowerCase().startsWith(v)); break;
+      case 'progress': { const n = +t.v; if (isNaN(n)) break; f = it => cmpOp(prog(it), t.op === ':' ? '=' : t.op, n); break; }
+      case 'is': f = it => vals.every(v => (v === 'overdue' ? isOver(it) : v === 'open' ? it.status !== 'done' : v === 'done' ? it.status === 'done' : v === 'blocked' ? isBlocked(it) : v === 'unscheduled' ? !it.start && !it.due : v === 'unassigned' ? !it.who.length : true)); break;
+      case 'in': case 'under': f = it => [it, ...ancestors(it)].some(a => vals.some(v => a.title.toLowerCase().includes(v))); break;
+      case 'text': f = it => vals.some(v => (it.title + ' ' + it.notes + ' ' + it.key).toLowerCase().includes(v)); break;
+      default: { const s = (t.k + t.op + t.v).toLowerCase(); f = it => (it.title + ' ' + it.notes).toLowerCase().includes(s); }
+    }
+    if (f) tests.push(t.neg ? it => !f(it) : f);
+  }
+  return it => tests.every(f => f(it));
+}
+
+// "Book flights #EPACC @Vicky due:20/12 !high" -> fields for a new item.
+function parseQuick(v) {
+  const o = { title: '', tags: [], who: [], due: '', start: '', priority: 'med', status: 'todo' };
+  const words = [];
+  for (const t of tokenize(v)) {
+    const pri = t.k === 'text' && /^!/.test(t.v) && PRI.find(p => p.startsWith(t.v.slice(1).toLowerCase()));
+    if (t.k === 'tag' && !t.neg) { if (t.v && !o.tags.includes(t.v)) o.tags.push(t.v); }
+    else if (t.k === 'who' && !t.neg) { if (t.v) o.who.push(t.v); }
+    else if ((t.k === 'due' || t.k === 'start') && parseDate(t.v)) o[t.k] = parseDate(t.v);
+    else if (pri) o.priority = pri;
+    else if (t.k === 'status' && STS.includes(String(t.v).toLowerCase())) o.status = t.v.toLowerCase();
+    else words.push(t.k === 'text' ? t.raw || t.v : (t.neg ? '-' : '') + (t.k === 'tag' ? '#' : t.k === 'who' ? '@' : t.k + t.op) + t.v);
+  }
+  o.title = words.join(' ').trim();
+  return o;
+}
+
+function setFilter() { M.gf = compile(ui.q + (ui.hide ? ' is:open' : '')); }
+const filtering = () => !!(ui.q.trim() || ui.hide);
+const vis = () => [...I.values()].filter(M.gf);
+// Matching items plus their ancestors, so trees keep their shape when filtered.
+function treeSet() { const m = new Set(); for (const it of I.values()) if (M.gf(it)) { m.add(it.id); for (const a of ancestors(it)) m.add(a.id); } return m; }
+function flat() {
+  const set = treeSet(), out = [], f = filtering();
+  (function walk(p, d) { for (const it of kids(p)) { if (!set.has(it.id)) continue; out.push({ it, d, match: M.gf(it) }); if (f || !ui.col.has(it.id)) walk(it.id, d + 1); } })(null, 0);
+  return out;
+}
+function allFlat() { const out = []; (function walk(p, d) { for (const it of kids(p)) { out.push({ it, d }); walk(it.id, d + 1); } })(null, 0); return out; }
+const qtag = t => (/[\s"|]/.test(t) ? `#"${t.replace(/"/g, '')}"` : '#' + t);
+const qwho = n => (/[\s"|]/.test(n) ? `@"${n.replace(/"/g, '')}"` : '@' + n);
+const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || PRI.indexOf(a.priority) - PRI.indexOf(b.priority);
+
+// ---- ui.js
+// Small HTML renderers plus modal, toast, tooltip, copy and download helpers.
+
+
+
+const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const ini = n => n.trim().split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+const av = n => `<span class="av" style="--h:${hue(n)}" title="${esc(n)}">${esc(ini(n))}</span>`;
+const avs = list => (list.length ? `<span class="avs">${list.map(av).join('')}</span>` : '');
+const tagc = t => `<button class="tag" data-addq="${esc(qtag(t))}" title="Filter by #${esc(t)}">#${esc(t)}</button>`;
+const stc = s => `<span class="st st-${s}">${SN[s]}</span>`;
+const prc = p => (p === 'high' || p === 'urgent' ? `<span class="pr pr-${p}">${PN[p]}</span>` : '');
+const dueH = it => (it.due ? `<span class="due ${isOver(it) ? 'od' : ''}">${isOver(it) ? 'Overdue · ' : ''}${fd(it.due)}</span>` : '');
+const pbar = p => `<span class="pb"><i style="width:${p}%"></i></span>`;
+const tyb = t => `<span class="ty">${TN[t]}</span>`;
+const blkH = it => (isBlocked(it) ? '<span class="pr pr-urgent">Blocked</span>' : '');
+const ckb = it => `<button class="ck ${it.status === 'done' ? 'on' : ''}" data-done="${it.id}" aria-label="Mark ${esc(it.title)} ${it.status === 'done' ? 'not done' : 'done'}">${IC.check}</button>`;
+const rowLi = it => `<li data-open="${it.id}" tabindex="0" class="${it.status === 'done' ? 'isdone' : ''}">${ckb(it)}<span class="rt"><span class="t1">${esc(it.title)}</span>${it.parent ? `<span class="t2">${esc(crumb(it))}</span>` : ''}</span>${avs(it.who)}${dueH(it)}</li>`;
+const emptyFilter = () => `<div class="empty"><p>Nothing matches this filter.</p><button class="btn" data-act="clearQ">Clear filter</button></div>`;
+function emptyAll() {
+  if (!S.ready) return '<div class="empty"><p>Loading your items…</p></div>';
+  return '<div class="empty"><h3>Start with a project</h3><p>Projects hold sub-projects, tasks and sub-tasks. Each has its own dates, progress, people and #tags, and appears in every view.</p><button class="btn pri" data-act="newProject">New project</button></div>';
+}
+
+function modal(html, cls = '') {
+  const c = $('#mcard');
+  c.className = 'mcard glass ' + cls;
+  c.innerHTML = html;
+  $('#modal').hidden = false;
+  ui.lastFocus = document.activeElement;
+  setTimeout(() => { const f = c.querySelector('input:not([type=checkbox]):not([type=file]),select,textarea'); (f || c.querySelector('button'))?.focus(); }, 0);
+}
+function closeModal() {
+  $('#modal').hidden = true;
+  $('#mcard').innerHTML = '';
+  ui.ce = null; ui.be = null;
+  try { ui.lastFocus && ui.lastFocus.isConnected && ui.lastFocus.focus(); } catch (e) { /* ignore */ }
+}
+
+let toastTimer = 0;
+function toast(msg, canUndo) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(msg)}</span>${canUndo && M.undo ? '<button class="btn sm" data-act="undo">Undo</button>' : ''}`;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), canUndo ? 6000 : 3200);
+}
+hooks.toast = toast;
+
+function tip(text, x, y) { const t = $('#tip'); t.textContent = text; t.hidden = false; t.style.left = Math.min(x + 14, innerWidth - t.offsetWidth - 8) + 'px'; t.style.top = y - 36 + 'px'; }
+const hideTip = () => ($('#tip').hidden = true);
+
+async function copy(text, ok) {
+  try { await navigator.clipboard.writeText(text); toast(ok); }
+  catch (e) { modal(`<h2>Copy this text</h2><textarea rows="12" readonly>${esc(text)}</textarea><div class="mfoot"><span class="sp"></span><button class="btn pri" data-act="closeModal">Done</button></div>`); }
+}
+// Inside a Claude artifact downloads are blocked, so fall back to copying.
+function download(name, text, type, ok) {
+  if (window.claude) { copy(text, ok + ' (copied to clipboard)'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(ok);
+}
+
+// ---- store.js
+// Persistence. Two back ends:
+//  - Inside a Claude artifact that declares the `db` capability: a shared realtime store.
+//  - Anywhere else: this browser's localStorage.
+
+
+
+const COLLS = ['items', 'people', 'boards', 'filters'];
+const LOCAL_KEY = 'fl-data';
+
+function banner(t) { const b = $('#banner'); b.textContent = t; b.hidden = !t; }
+
+function saveLocal() {
+  if (S.mode !== 'local') return;
+  const o = {};
+  for (const k of COLLS) o[k] = [...C[k].values()];
+  LS.set(LOCAL_KEY, o);
+}
+function loadLocal() {
+  const d = LS.get(LOCAL_KEY, {});
+  for (const k of COLLS) for (const o of d[k] || []) if (o && o.id) C[k].set(o.id, k === 'items' ? norm(o) : o);
+}
+
+// One write in flight per document; the newest pending value wins.
+function persist(path, d) {
+  if (S.mode === 'local') { saveLocal(); return; }
+  if (S.mode !== 'db') return;
+  S.latest[path] = d;
+  if (S.busy[path]) { S.next[path] = d; return; }
+  runWrite(path, d);
+}
+async function runWrite(path, d) {
+  S.busy[path] = 1;
+  try { const r = S.db.doc(path); if (d === null) await r.delete(); else await r.set(d); }
+  catch (e) { dbErr(e); }
+  S.busy[path] = 0;
+  if (path in S.next) { const n = S.next[path]; delete S.next[path]; runWrite(path, n); }
+  else delete S.latest[path];
+}
+function dbErr(e) {
+  const c = e && e.code;
+  if (c === 'invalid_argument' || c === 'not_granted') { S.ro = true; banner('You can view this tracker but not edit it. Ask the owner for edit access.'); }
+  else if (c === 'quota_exceeded') toast('Storage is full: delete some items to add more.');
+  else if (c === 'revoked') banner('The connection to saved data was lost. Reload to reconnect.');
+  else toast('Couldn’t save that change. Check your connection.');
+}
+hooks.persist = persist;
+
+function canEdit() {
+  if (!S.ready) { toast('Still loading your items…'); return false; }
+  if (S.ro) { toast('This tracker is view-only for you.'); return false; }
+  return true;
+}
+
+function markReady() { if (!S.ready && S.loaded.items) { S.ready = true; clearTimeout(S.timer); if (!S.ro) banner(''); } }
+
+async function initStore() {
+  S.timer = setTimeout(() => { if (!S.ready) banner('Your saved items can’t be reached yet. Still trying…'); }, 10000);
+  let db = null;
+  try { if (window.claude && window.claude.use) db = await window.claude.use('db'); } catch (e) { db = null; }
+  if (!db) {
+    clearTimeout(S.timer);
+    S.mode = 'local';
+    loadLocal();
+    S.ready = true;
+    if (window.claude) banner('Saving in this browser only.');
+    hooks.sched();
+    return;
+  }
+  S.db = db;
+  S.mode = 'db';
+  for (const coll of COLLS) {
+    db.collection(coll).onSnapshot(snap => {
+      const m = C[coll];
+      m.clear();
+      for (const d of snap.docs) { const o = { ...d.data(), id: d.id }; m.set(d.id, coll === 'items' ? norm(o) : o); }
+      // Re-apply this view's own writes that the store hasn't confirmed yet.
+      for (const p in S.latest) {
+        const [c, id] = p.split('/');
+        if (c !== coll) continue;
+        const v = S.latest[p];
+        if (v === null) m.delete(id); else { const o = { ...v, id }; m.set(id, coll === 'items' ? norm(o) : o); }
+      }
+      if (!snap.metadata.fromCache) S.loaded[coll] = true;
+      markReady();
+      hooks.sched();
+    }, () => {
+      S.loaded[coll] = true;
+      markReady();
+      if (coll === 'items') banner('Your saved items couldn’t be loaded. Reload to try again.');
+    });
+  }
+}
+
+// ---- views/overview.js
+
+
+
+
+function vOverview() {
+  const r = { title: 'Overview', tools: '' };
+  if (!I.size) return { ...r, body: emptyAll() };
+  const all = vis(), open = all.filter(i => i.status !== 'done'), over = open.filter(isOver);
+  const wk = addD(M.today, 7), soon = open.filter(i => i.due && i.due >= M.today && i.due <= wk);
+  const list = [...over, ...soon].sort(byDue).slice(0, 14), ts = treeSet();
+  const roots = kids(null).filter(i => ts.has(i.id) && i.type !== 'subtask');
+  const ppl = peopleNames().map(n => { const m = open.filter(i => i.who.includes(n)); return { n, c: m.length, o: m.filter(isOver).length }; }).filter(p => p.c).sort((a, b) => b.c - a.c);
+  const mx = Math.max(1, ...ppl.map(p => p.c));
+  const tags = [...allTags(all)].sort((a, b) => b[1] - a[1]).slice(0, 30);
+  const figs = [[open.length, 'Open'], [over.length, 'Overdue', over.length ? 'bd' : ''], [soon.length, 'Due in 7 days'], [all.filter(i => i.status === 'done').length, 'Done']];
+  const body = `<div class="figs">${figs.map(f => `<div><div class="fn ${f[2] || ''}">${f[0]}</div><div class="fl">${f[1]}</div></div>`).join('')}</div>
+  <div class="cols">
+    <section><h3>Overdue and due this week</h3>${list.length ? `<ul class="rows">${list.map(rowLi).join('')}</ul>` : '<p class="mu">Nothing overdue or due this week.</p>'}</section>
+    <section><h3>Projects</h3>${roots.map(p => { const pr = prog(p), o = desc(p.id).filter(d => d.status !== 'done').length; return `<div class="prow" data-open="${p.id}" tabindex="0"><span class="rt"><span class="t1">${esc(p.title)}</span><span class="t2">${TN[p.type]} · ${o} open${p.due ? ' · due ' + fd(p.due) : ''}</span></span><span class="pl">${pbar(pr)}<span>${pr}%</span></span></div>`; }).join('') || '<p class="mu">No projects match.</p>'}</section>
+    <section><h3>Workload</h3>${ppl.map(p => `<button class="wl" data-addq="${esc(qwho(p.n))}" title="Filter by ${esc(p.n)}">${av(p.n)}<span class="ttl">${esc(p.n)}</span><span class="wb"><i style="width:${(p.c / mx) * 100}%"></i></span><span class="wc">${p.c} open${p.o ? ` · <b class="bd">${p.o} overdue</b>` : ''}</span></button>`).join('') || '<p class="mu">Assign people to items to see who has what.</p>'}</section>
+    <section><h3>Tags</h3><div class="tcloud">${tags.map(([t, c]) => `<button class="tag" data-addq="${esc(qtag(t))}">#${esc(t)} <span class="mu">${c}</span></button>`).join('') || '<p class="mu">Add #tags to items to group them.</p>'}</div></section>
+  </div>`;
+  return { ...r, body };
+}
+
+// ---- views/projects.js
+
+
+
+
+function treeRow({ it, d, match }) {
+  const k = kids(it.id), p = prog(it), c = ui.col.has(it.id) && !filtering();
+  return `<div class="trow lv-${it.type} ${match ? '' : 'dim'} ${it.status === 'done' ? 'isdone' : ''}" data-open="${it.id}" tabindex="0" style="--d:${d}">
+  <span class="tl1">${k.length ? `<button class="chev ${c ? '' : 'o'}" data-tog="${it.id}" aria-label="${c ? 'Expand' : 'Collapse'} ${esc(it.title)}">${IC.chev}</button>` : '<span class="chev"></span>'}${ckb(it)}<span class="ttl">${esc(it.title)}</span>${tyb(it.type)}${blkH(it)}${prc(it.priority)}</span>
+  <span class="tmeta"><span class="tl2">${it.tags.map(tagc).join('')}</span><span class="tl3">${avs(it.who)}</span><span class="tl4">${dueH(it) || (it.start ? `<span class="due">From ${fd(it.start)}</span>` : '')}</span><span class="tl5">${pbar(p)}<span class="mu">${p}%</span></span>
+  <span class="tl6">${CHILD[it.type].map(t => `<button class="mini" data-add="${it.id}" data-t="${t}">+ ${TN[t]}</button>`).join('')}</span></span></div>`;
+}
+
+function vProjects() {
+  const rows = flat();
+  return {
+    title: 'Projects',
+    tools: '<button class="btn sm ghost" data-act="expandAll">Expand all</button><button class="btn sm ghost" data-act="collapseAll">Collapse all</button><button class="btn sm" data-act="newProject">New project</button>',
+    body: !I.size ? emptyAll() : rows.length ? `<div class="tree">${rows.map(treeRow).join('')}</div>` : emptyFilter(),
+  };
+}
+
+// ---- views/tickets.js
+
+
+
+
+const TCOLS = [['key', 'ID'], ['title', 'Title'], ['type', 'Type'], ['status', 'Status'], ['priority', 'Priority'], ['who', 'People'], ['tags', 'Tags'], ['start', 'Start'], ['due', 'Due'], ['progress', 'Progress']];
+
+function tval(it, k) {
+  if (k === 'who') return it.who.join(', ').toLowerCase();
+  if (k === 'tags') return it.tags.join(', ').toLowerCase();
+  if (k === 'type') return LEVEL[it.type];
+  if (k === 'status') return STS.indexOf(it.status);
+  if (k === 'priority') return PRI.indexOf(it.priority);
+  if (k === 'progress') return prog(it);
+  if (k === 'key') return parseInt(it.key.replace(/\D/g, '')) || 0;
+  return String(it[k] || '').toLowerCase();
+}
+
+function vTickets(p) {
+  const [k, dir] = p.sort;
+  const a = vis().sort((x, y) => {
+    const va = tval(x, k), vb = tval(y, k);
+    if (va === '' && vb !== '') return 1;
+    if (vb === '' && va !== '') return -1;
+    return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
+  });
+  for (const id of p.sel) if (!I.has(id)) p.sel.delete(id);
+  const bulk = p.sel.size ? `<div class="bulk"><b>${p.sel.size} selected</b>
+    <select data-bulk="status" aria-label="Set status"><option value="">Status…</option>${STS.map(s => `<option value="${s}">${SN[s]}</option>`).join('')}</select>
+    <select data-bulk="priority" aria-label="Set priority"><option value="">Priority…</option>${PRI.map(s => `<option value="${s}">${PN[s]}</option>`).join('')}</select>
+    <input data-bulk="tag" list="tlist" placeholder="Add #tag" aria-label="Add tag to selected">
+    <input data-bulk="who" list="plist" placeholder="Assign…" aria-label="Assign selected">
+    <input data-bulk="due" type="date" aria-label="Set due date">
+    <button class="btn sm danger" data-act="bulkDel">Delete</button><button class="btn sm ghost" data-act="clearSel">Clear</button></div>` : '';
+  const table = `<div class="scroll"><table class="tbl stack"><thead><tr><th><input type="checkbox" data-selall aria-label="Select all" ${a.length && a.every(i => p.sel.has(i.id)) ? 'checked' : ''}></th>${TCOLS.map(([c, n]) => `<th><button class="sorth" data-act="sort" data-k="${c}">${n}${k === c ? (dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`).join('')}</tr></thead><tbody>
+  ${a.map(it => { const pr = prog(it); return `<tr data-open="${it.id}" class="${p.sel.has(it.id) ? 'sel' : ''} ${it.status === 'done' ? 'isdone' : ''}"><td><input type="checkbox" data-sel="${it.id}" aria-label="Select ${esc(it.key)}" ${p.sel.has(it.id) ? 'checked' : ''}></td><td class="mu nw">${esc(it.key)}</td><td><span class="t1">${esc(it.title)}</span>${it.parent ? `<span class="t2">${esc(crumb(it))}</span>` : ''}</td><td>${tyb(it.type)}</td><td>${stc(it.status)}</td><td class="nw">${prc(it.priority) || `<span class="mu">${PN[it.priority]}</span>`}</td><td>${avs(it.who)}</td><td><span class="tgs">${it.tags.map(tagc).join('')}</span></td><td class="nw mu">${fd(it.start)}</td><td class="nw">${dueH(it)}</td><td><span class="pcell">${pbar(pr)}<span class="mu">${pr}%</span></span></td></tr>`; }).join('')}
+  </tbody></table></div>`;
+  return {
+    title: 'Tickets',
+    tools: `<span class="mu sm">${a.length} item${a.length === 1 ? '' : 's'}</span><button class="btn sm ghost" data-act="csv">Copy CSV</button><button class="btn sm" data-act="newTask">New task</button>`,
+    body: bulk + (!I.size ? emptyAll() : a.length ? table : emptyFilter()),
+  };
+}
+
+// ---- views/board.js
+
+
+
+
+// The status board exists until someone edits it; then it is saved like any other.
+const defaultBoard = () => ({ id: 'default', name: 'Status', order: -1, cols: STS.map(s => ({ id: s, name: SN[s], q: 'status:' + s, drop: { status: s, tag: '', who: '' }, limit: 0 })) });
+function boards() {
+  const a = [...C.boards.values()].filter(b => b && Array.isArray(b.cols)).sort((x, y) => (x.order || 0) - (y.order || 0));
+  if (!a.some(b => b.id === 'default')) a.unshift(defaultBoard());
+  return a;
+}
+function getBoard(id) { const bs = boards(); return bs.find(b => b.id === id) || bs[0]; }
+
+function card(it, col, board) {
+  const p = prog(it);
+  const meta = it.who.length || it.due || p;
+  return `<div class="card ${it.status === 'done' ? 'isdone' : ''}" data-card="${it.id}" data-from="${esc(col)}" data-fb="${esc(board)}" data-open="${it.id}" tabindex="0">
+  <div class="c1"><span class="mu">${esc(it.key)}</span>${tyb(it.type)}${prc(it.priority)}${blkH(it)}</div>
+  <div class="ct">${esc(it.title)}</div>${it.parent ? `<span class="t2">${esc(crumb(it))}</span>` : ''}
+  ${it.tags.length ? `<div class="tags">${it.tags.map(tagc).join('')}</div>` : ''}
+  ${meta ? `<div class="c3">${avs(it.who)}<span class="sp"></span>${dueH(it)}${p ? `<span class="mu">${p}%</span>` : ''}</div>` : ''}${p && p < 100 ? pbar(p) : ''}</div>`;
+}
+
+function vBoard(p) {
+  const b = getBoard(p.board), base = vis();
+  const tabs = boards().map(x => `<button role="tab" aria-selected="${x.id === b.id}" data-act="board" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('');
+  const cols = b.cols.map(c => {
+    const items = base.filter(compile(c.q)).sort(byDue);
+    return `<div class="kcol ${c.limit && items.length > c.limit ? 'over' : ''}" data-drop="${esc(c.id)}" data-kind="col" data-board="${esc(b.id)}">
+    <div class="kh"><span class="kn">${esc(c.name)}</span><span class="kc">${items.length}${c.limit ? ' / ' + c.limit : ''}</span><button class="ib sm" data-act="editCol" data-id="${esc(c.id)}" aria-label="Edit column ${esc(c.name)}">${IC.dots}</button></div>
+    ${c.q ? `<div class="kq">${esc(c.q)}</div>` : ''}
+    <div class="kbody">${items.map(it => card(it, c.id, b.id)).join('')}</div>
+    <form class="kadd" data-col="${esc(c.id)}" data-board="${esc(b.id)}"><input id="${p.id}-ka-${esc(c.id)}" placeholder="+ Add task" aria-label="Add task to ${esc(c.name)}" autocomplete="off"></form></div>`;
+  }).join('');
+  return {
+    title: 'Board',
+    fill: true,
+    tools: `<div class="btabs" role="tablist" aria-label="Boards">${tabs}<button class="ib sm" data-act="newBoard" aria-label="New board">${IC.plus}</button></div><span class="sp"></span><button class="btn sm ghost" data-act="editBoard">Board settings</button><button class="btn sm" data-act="newCol">Add column</button>`,
+    body: !I.size && !S.ready ? emptyAll() : `<div class="kb">${cols}<button class="kcol kaddcol" data-act="newCol">+ Column</button></div>`,
+  };
+}
+
+// ---- views/gantt.js
+
+
+
+
+const ZOOM = { day: 34, week: 14, month: 4 }; // pixels per day
+
+function gbar(it, G) {
+  const p = prog(it), who = it.who.length ? it.who.map(ini).join(', ') : '';
+  if (it.start) {
+    const e = it.due && it.due >= it.start ? it.due : it.start;
+    const x = diffD(G.r0, it.start) * G.px, w = (diffD(it.start, e) + 1) * G.px;
+    return `<div class="gb t-${it.type} ${isOver(it) ? 'od' : ''} ${it.status === 'done' ? 'dn' : ''}" data-gbar="${it.id}" style="left:${x}px;width:${w}px" title="${esc(it.title)}: ${fd(it.start)} – ${fd(e)} · ${p}%"><i style="width:${p}%"></i><span class="h hl" data-h="l"></span><span class="h hr" data-h="r"></span></div>${who ? `<span class="gx" style="left:${x + w + 8}px">${esc(who)}</span>` : ''}`;
+  }
+  if (it.due) {
+    const x = diffD(G.r0, it.due) * G.px + G.px / 2;
+    return `<div class="gm t-${it.type}" data-gbar="${it.id}" data-ms="1" style="left:${x}px" title="${esc(it.title)}: due ${fd(it.due)}"></div>${who ? `<span class="gx" style="left:${x + 14}px">${esc(who)}</span>` : ''}`;
+  }
+  const ch = desc(it.id).flatMap(k => [k.start, k.due]).filter(Boolean).sort();
+  if (ch.length) { const x = diffD(G.r0, ch[0]) * G.px, w = (diffD(ch[0], ch[ch.length - 1]) + 1) * G.px; return `<span class="gsum" style="left:${x}px;width:${w}px" title="Range of sub-items"></span>`; }
+  return '<span class="gh">Click to schedule</span>';
+}
+
+function vGantt(p) {
+  const rows = flat(), px = ZOOM[p.zoom] || 14, today = M.today;
+  let mn = today, mx = today;
+  for (const { it } of rows) for (const v of [it.start, it.due]) if (v) { if (v < mn) mn = v; if (v > mx) mx = v; }
+  let r0 = addD(mn, -14);
+  r0 = addD(r0, -((pd(r0).getDay() + 6) % 7)); // start on a Monday
+  const r1 = addD(mx, p.zoom === 'month' ? 120 : 45), days = diffD(r0, r1) + 1, W = days * px;
+  const G = (p.G = { r0, px, days });
+  let mo = '', tk = '', ov = '';
+  for (let d = pd(r0); d <= pd(r1); d.setMonth(d.getMonth() + 1, 1)) {
+    const s = ds(d) < r0 ? r0 : ds(d);
+    mo += `<span class="gmo" style="left:${diffD(r0, s) * px}px">${MONL[pd(s).getMonth()]} ${pd(s).getFullYear()}</span>`;
+  }
+  for (let i = 0; i < days; i++) {
+    const dd = pd(addD(r0, i)), wd = dd.getDay();
+    if (p.zoom === 'day') tk += `<span class="gtk ${wd % 6 ? '' : 'we'}" style="left:${i * px + px / 2}px;transform:translateX(-50%)">${dd.getDate()}</span>`;
+    else if (p.zoom === 'week' && wd === 1) tk += `<span class="gtk" style="left:${i * px + 3}px">${dd.getDate()}</span>`;
+    if (p.zoom !== 'month' && wd === 6) ov += `<span class="gwe" style="left:${i * px}px;width:${2 * px}px"></span>`;
+  }
+  const tx = diffD(r0, today) * px + px / 2;
+  ov += `<span class="gtd" style="left:${tx}px"></span>`;
+  const body = rows.map(({ it, d, match }) => {
+    const k = kids(it.id), c = ui.col.has(it.id) && !filtering();
+    return `<div class="gr lv-${it.type} ${match ? '' : 'dim'} ${it.status === 'done' ? 'isdone' : ''}" style="--d:${d}"><div class="gl" data-open="${it.id}" tabindex="0">${k.length ? `<button class="chev ${c ? '' : 'o'}" data-tog="${it.id}" aria-label="${c ? 'Expand' : 'Collapse'}">${IC.chev}</button>` : '<span class="chev"></span>'}<span class="ttl">${esc(it.title)}</span></div><div class="gt" data-sched="${it.id}">${gbar(it, G)}</div></div>`;
+  }).join('');
+  return {
+    title: 'Gantt',
+    fill: true,
+    tools: `<div class="seg" role="group" aria-label="Zoom">${['day', 'week', 'month'].map(z => `<button aria-pressed="${p.zoom === z}" data-act="zoom" data-z="${z}">${z[0].toUpperCase() + z.slice(1)}</button>`).join('')}</div><button class="btn sm ghost" data-act="gToday">Today</button><span class="sp"></span><span class="mu sm hint">Drag bars to move, edges to resize</span>`,
+    body: !I.size ? emptyAll() : rows.length ? `<div class="gwrap"><div class="gin" style="--lw:240px;--W:${W}px"><div class="ghd"><div class="gc">Item</div><div class="gsc">${mo}${tk}<span class="gtdl" style="left:${tx}px">Today</span></div></div><div class="gov">${ov}</div>${body}</div></div>` : emptyFilter(),
+  };
+}
+
+// ---- views/calendar.js
+
+
+
+const cchip = (it, from) => `<div class="cc t-${it.type} ${isOver(it) ? 'od' : ''} ${it.status === 'done' ? 'isdone' : ''}" data-card="${it.id}" data-from="${from}" data-open="${it.id}" tabindex="0" title="${esc(it.title)}${it.parent ? ' · ' + esc(crumb(it)) : ''}"><span>${esc(it.title)}</span></div>`;
+
+// Items on a given day: by due date, or across start..due in "ranges" mode.
+function itemsOnDay(p, d) {
+  return vis().filter(it => (p.calMode === 'span' && it.start && it.due ? it.start <= d && it.due >= d : (it.due || it.start) === d)).sort(byDue);
+}
+
+function vCal(p) {
+  const m0 = p.cal || (p.cal = M.today.slice(0, 8) + '01'), f = pd(m0), st = new Date(f);
+  st.setDate(1 - ((f.getDay() + 6) % 7));
+  const by = new Map(), push = (d, it) => { if (!by.has(d)) by.set(d, []); by.get(d).push(it); }, items = vis();
+  for (const it of items) {
+    if (p.calMode === 'span' && it.start && it.due && it.due > it.start) { let d = it.start, n = 0; while (d <= it.due && n++ < 400) { push(d, it); d = addD(d, 1); } }
+    else { const d = it.due || it.start; if (d) push(d, it); }
+  }
+  let cells = '';
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(st); d.setDate(st.getDate() + i);
+    if (i === 35 && d.getMonth() !== f.getMonth()) break;
+    const s = ds(d), l = (by.get(s) || []).sort(byDue);
+    cells += `<div class="cd ${d.getMonth() !== f.getMonth() ? 'out' : ''} ${s === M.today ? 'td' : ''}" data-drop="${s}" data-kind="day"><div class="cdh"><span class="dn">${d.getDate()}</span><span class="cnt">${l.length ? l.length : ''}</span><button class="ib xs plus" data-act="addOn" data-d="${s}" aria-label="Add item on ${d.getDate()} ${MONL[d.getMonth()]}">${IC.plus}</button></div>${l.slice(0, 4).map(it => cchip(it, 'cal')).join('')}${l.length > 4 ? `<button class="more" data-act="more" data-d="${s}">+${l.length - 4} more</button>` : ''}</div>`;
+  }
+  const uns = items.filter(i => !i.start && !i.due && i.status !== 'done');
+  return {
+    title: `${MONL[f.getMonth()]} ${f.getFullYear()}`,
+    tools: `<button class="ib" data-act="calPrev" aria-label="Previous month">${IC.left}</button><button class="btn sm ghost" data-act="calToday">Today</button><button class="ib" data-act="calNext" aria-label="Next month">${IC.right}</button><span class="sp"></span><div class="seg" role="group" aria-label="Show">${[['due', 'Due dates'], ['span', 'Ranges']].map(([k, n]) => `<button aria-pressed="${p.calMode === k}" data-act="calMode" data-m="${k}">${n}</button>`).join('')}</div>`,
+    body: `<div class="calw"><div><div class="wk">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div>${d}</div>`).join('')}</div><div class="calg">${cells}</div></div>
+    <aside class="uns"><h3>Unscheduled</h3><p class="mu sm">Drag onto a day to set a due date.</p>${uns.map(it => cchip(it, 'uns')).join('') || '<p class="mu sm">Everything open has a date.</p>'}</aside></div>`,
+  };
+}
+
+// ---- drawer.js
+// The details drawer: edit every field of one item.
+
+
+
+
+
+function parentOpts(type, sel, excl) {
+  const bad = excl ? new Set([excl, ...desc(excl).map(d => d.id)]) : new Set();
+  return '<option value="">None (top level)</option>' + allFlat()
+    .filter(({ it }) => LEVEL[it.type] < LEVEL[type] && !bad.has(it.id))
+    .map(({ it, d }) => `<option value="${it.id}" ${it.id === sel ? 'selected' : ''}>${' '.repeat(d)}${esc(it.title)} · ${TN[it.type]}</option>`).join('');
+}
+
+const curItem = () => I.get(ui.open);
+const fit = t => { if (t && t.scrollHeight) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; } };
+
+function openItem(id) {
+  if (!I.has(id)) return;
+  ui.open = id;
+  const d = $('#drawer');
+  d.hidden = false;
+  renderDrawer();
+  d.scrollTop = 0;
+}
+function closeDrawer() { ui.open = null; const d = $('#drawer'); d.hidden = true; d.innerHTML = ''; }
+
+function renderDrawer(keepFocus) {
+  M.drawerDirty = false;
+  const it = curItem(), dr = $('#drawer');
+  if (!it) return;
+  const a = document.activeElement, fid = keepFocus && a && dr.contains(a) ? a.id : null, top = dr.scrollTop;
+  const k = kids(it.id), p = prog(it), dn = desc(it.id).length;
+  const opt = (list, names, cur) => list.map(t => `<option value="${t}" ${t === cur ? 'selected' : ''}>${names[t]}</option>`).join('');
+  dr.innerHTML = `<div class="dh"><span class="mu">${esc(it.key)}</span>${tyb(it.type)}${blkH(it)}<span class="sp"></span><button class="ib" data-act="closeDrawer" aria-label="Close details">${IC.x}</button></div>
+  ${it.parent && I.has(it.parent) ? `<button class="crumbb" data-open="${it.parent}">${esc(crumb(it))}</button>` : ''}
+  <textarea id="dTitle" class="dtitle" rows="1" aria-label="Title">${esc(it.title)}</textarea>
+  <div class="dgrid">
+    <label>Type<select id="dType">${opt(TYPES, TN, it.type)}</select></label>
+    <label>Status<select id="dStatus">${opt(STS, SN, it.status)}</select></label>
+    <label>Priority<select id="dPri">${opt(PRI, PN, it.priority)}</select></label>
+    <label>Parent<select id="dParent">${parentOpts(it.type, it.parent, it.id)}</select></label>
+    <label>Start<input type="date" id="dStart" value="${it.start}"></label>
+    <label>Due<input type="date" id="dDue" value="${it.due}"></label>
+  </div>
+  <div class="dprog"><label for="dProg">Progress</label><input type="range" id="dProg" min="0" max="100" step="5" value="${p}" ${it.auto && k.length ? 'disabled' : ''}><output id="dProgO">${p}%</output>${k.length ? `<label class="inl"><input type="checkbox" id="dAuto" ${it.auto ? 'checked' : ''}> Average of sub-items</label>` : ''}</div>
+  <div class="dsec"><div class="dl">People</div><div class="chips">${it.who.map(n => `<span class="chipx">${av(n)}${esc(n)}<button data-act="rmWho" data-v="${esc(n)}" aria-label="Remove ${esc(n)}">×</button></span>`).join('')}<input id="dWho" list="plist" placeholder="Add person" aria-label="Add person" autocomplete="off"></div></div>
+  <div class="dsec"><div class="dl">Tags</div><div class="chips">${it.tags.map(t => `<span class="chipx">#${esc(t)}<button data-act="rmTag" data-v="${esc(t)}" aria-label="Remove tag ${esc(t)}">×</button></span>`).join('')}<input id="dTag" list="tlist" placeholder="#tag (spaces allowed)" aria-label="Add tag" autocomplete="off"></div></div>
+  <div class="dsec"><div class="dl">Blocked by</div><div class="chips">${it.blockedBy.filter(x => I.has(x)).map(x => { const b = I.get(x); return `<span class="chipx ${b.status === 'done' ? '' : 'bdx'}"><button class="lnk" data-open="${x}">${esc(b.key)} ${esc(b.title)}${b.status === 'done' ? ' ✓' : ''}</button><button data-act="rmBlk" data-v="${x}" aria-label="Remove blocker">×</button></span>`; }).join('')}<select id="dBlk" aria-label="Add a blocking item"><option value="">Add blocking item…</option>${[...I.values()].filter(x => x.id !== it.id && !it.blockedBy.includes(x.id) && x.status !== 'done').sort(byDue).map(x => `<option value="${x.id}">${esc(x.key)} ${esc(x.title)}</option>`).join('')}</select></div></div>
+  <div class="dsec"><label for="dNotes" class="dl">Notes</label><textarea id="dNotes" rows="4" placeholder="Details, links, context">${esc(it.notes)}</textarea></div>
+  ${CHILD[it.type].length ? `<div class="dsec"><div class="dl">Sub-items (${k.length})</div>${k.length ? `<ul class="rows sm">${k.map(rowLi).join('')}</ul>` : ''}<form id="dKid" class="kadd2"><select id="dKidT" aria-label="Sub-item type">${CHILD[it.type].map(t => `<option value="${t}">${TN[t]}</option>`).join('')}</select><input id="dKidIn" placeholder="Add a sub-item" aria-label="New sub-item title" autocomplete="off"></form></div>` : ''}
+  <div class="dsec"><div class="dl">Comments</div>${it.comments.map(c => `<div class="cm"><b>${esc(c.who || 'Someone')}</b> <span class="mu sm">${c.at ? esc(fdt(c.at)) : ''}</span><p>${esc(c.text)}</p></div>`).join('')}
+    <form id="dCm">${ui.me ? '' : '<input id="dMe" placeholder="Your name" aria-label="Your name">'}<textarea id="dCmIn" rows="2" placeholder="Write a comment" aria-label="Comment"></textarea><button class="btn sm" type="submit">Comment</button></form></div>
+  <div class="dfoot"><button class="btn sm ghost" data-act="dup">Duplicate${dn ? ' with sub-items' : ''}</button><span class="sp"></span><button class="btn sm danger" data-act="delItem">Delete${dn ? ` + ${dn} sub-item${dn > 1 ? 's' : ''}` : ''}</button></div>`;
+  fit($('#dTitle'));
+  dr.scrollTop = top;
+  if (fid) document.getElementById(fid)?.focus();
+}
+
+function addChip(t) {
+  const it = curItem();
+  if (!it) return;
+  const v = t.value.trim().replace(t.id === 'dTag' ? /^#+/ : /^@+/, '').trim();
+  if (!v || !canEdit()) return;
+  const o = clone(it);
+  if (t.id === 'dTag') { if (!hasTag(o, v)) o.tags.push(v); }
+  else { if (!o.who.some(w => w.toLowerCase() === v.toLowerCase())) o.who.push(v); ensurePerson(v); }
+  t.value = '';
+  save(o);
+  renderDrawer(true);
+}
+
+const FIELDS = ['dTitle', 'dType', 'dStatus', 'dPri', 'dParent', 'dStart', 'dDue', 'dProg', 'dAuto', 'dNotes', 'dBlk'];
+
+function initDrawer() {
+  const dr = $('#drawer');
+  dr.addEventListener('change', e => {
+    const it = curItem(), t = e.target;
+    if (!it) return;
+    if (t.id === 'dTag' || t.id === 'dWho') { if (t.value.trim()) addChip(t); return; }
+    if (!FIELDS.includes(t.id) || !canEdit()) return;
+    const o = clone(it), id = t.id;
+    let rerender = true;
+    if (id === 'dTitle') { o.title = t.value.trim() || 'Untitled'; rerender = false; }
+    else if (id === 'dNotes') { o.notes = t.value; rerender = false; }
+    else if (id === 'dType') { o.type = t.value; if (o.parent && I.has(o.parent) && LEVEL[I.get(o.parent).type] >= LEVEL[o.type]) o.parent = null; }
+    else if (id === 'dStatus') setStatus(o, t.value);
+    else if (id === 'dPri') o.priority = t.value;
+    else if (id === 'dParent') { o.parent = t.value || null; o.order = Date.now(); }
+    else if (id === 'dStart') { o.start = t.value; if (o.due && o.start && o.start > o.due) o.due = o.start; rerender = false; }
+    else if (id === 'dDue') { o.due = t.value; if (o.start && o.due && o.due < o.start) o.start = o.due; rerender = false; }
+    else if (id === 'dProg') { o.progress = +t.value; if (o.progress === 100 && o.status !== 'done') setStatus(o, 'done'); else if (o.progress < 100 && o.status === 'done') o.status = 'doing'; }
+    else if (id === 'dAuto') o.auto = t.checked;
+    else if (id === 'dBlk') { if (t.value && !o.blockedBy.includes(t.value)) o.blockedBy.push(t.value); }
+    save(o);
+    if (rerender) renderDrawer(true);
+  });
+  dr.addEventListener('input', e => {
+    if (e.target.id === 'dProg') $('#dProgO').textContent = e.target.value + '%';
+    if (e.target.id === 'dTitle') fit(e.target);
+  });
+  dr.addEventListener('keydown', e => {
+    const t = e.target;
+    if (e.key === 'Enter' && (t.id === 'dTag' || t.id === 'dWho')) { e.preventDefault(); addChip(t); }
+    else if (e.key === 'Enter' && t.id === 'dTitle') { e.preventDefault(); t.blur(); }
+    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && t.id === 'dCmIn') { e.preventDefault(); $('#dCm').requestSubmit(); }
+  });
+  dr.addEventListener('submit', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    const it = curItem(), f = e.target;
+    if (!it || !canEdit()) return;
+    if (f.id === 'dKid') {
+      const v = $('#dKidIn').value.trim(), p = parseQuick(v);
+      if (!p.title) return;
+      newItem({ ...p, type: $('#dKidT').value, parent: it.id });
+      ui.col.delete(it.id); saveCol();
+      $('#dKidIn').value = '';
+      renderDrawer(true);
+    } else if (f.id === 'dCm') {
+      const v = $('#dCmIn').value.trim();
+      if (!v) return;
+      const me = $('#dMe');
+      if (me && me.value.trim()) { ui.me = me.value.trim(); LS.set('fl-me', ui.me); }
+      const o = clone(it);
+      o.comments = [...o.comments, { who: ui.me || 'Someone', text: v, at: Date.now() }].slice(-100);
+      save(o);
+      renderDrawer();
+    }
+  });
+}
+
+// ---- panes.js
+// Split panes: up to three views side by side, each with its own settings.
+
+
+
+
+
+
+
+
+
+
+const VR = { overview: vOverview, projects: vProjects, tickets: vTickets, board: vBoard, gantt: vGantt, calendar: vCal };
+
+function newPane(view) {
+  return { id: 'p' + Math.random().toString(36).slice(2, 7), view, w: 1, sort: ['due', 1], board: 'default', zoom: 'week', cal: null, calMode: 'due', gKeep: false, sel: new Set(), G: null, dirty: false };
+}
+const activePane = () => ui.panes[ui.active] || ui.panes[0];
+function paneOf(el) { const id = el && el.closest && el.closest('[data-pane]')?.dataset.pane; return ui.panes.find(p => p.id === id) || activePane(); }
+const viewsFromHash = () => location.hash.slice(1).split('-').filter(v => VIEWS.includes(v)).slice(0, MAX_PANES);
+
+function savePanes() {
+  LS.set('fl-panes', ui.panes.map(p => ({ view: p.view, w: p.w, sort: p.sort, board: p.board, zoom: p.zoom, calMode: p.calMode })));
+  const h = ui.panes.map(p => p.view).join('-');
+  if (location.hash.slice(1) !== h) { try { history.replaceState(null, '', '#' + h); } catch (e) { location.hash = h; } }
+}
+function loadPanes() {
+  const saved = LS.get('fl-panes', []);
+  const fromHash = viewsFromHash();
+  const views = fromHash.length ? fromHash : (Array.isArray(saved) ? saved.map(s => s && s.view).filter(v => VIEWS.includes(v)).slice(0, MAX_PANES) : []);
+  ui.panes = (views.length ? views : ['overview']).map((v, i) => {
+    const p = newPane(v), s = saved[i];
+    if (s && s.view === v) {
+      p.w = Math.max(0.2, +s.w || 1);
+      if (Array.isArray(s.sort)) p.sort = s.sort;
+      if (s.board) p.board = String(s.board);
+      if (s.zoom in ZOOM) p.zoom = s.zoom;
+      p.calMode = s.calMode === 'span' ? 'span' : 'due';
+    }
+    return p;
+  });
+  ui.active = 0;
+}
+// Back/forward or an edited address: match panes to the hash.
+function routeHash() {
+  const v = viewsFromHash();
+  if (!v.length || v.join('-') === ui.panes.map(p => p.view).join('-')) return;
+  ui.panes = v.map((view, i) => { const p = ui.panes[i] || newPane(view); if (p.view !== view) { p.view = view; p.gKeep = false; } return p; });
+  ui.active = Math.min(ui.active, ui.panes.length - 1);
+  renderLayout();
+}
+
+function setActive(i) {
+  if (i < 0 || i >= ui.panes.length) return;
+  ui.active = i;
+  $$('.pane').forEach((el, j) => el.classList.toggle('act', j === i && ui.panes.length > 1));
+  const v = activePane().view;
+  $$('.top nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === v ? 'page' : 'false'));
+}
+function setView(view, p = activePane()) {
+  if (!VIEWS.includes(view)) return;
+  p.view = view; p.gKeep = false;
+  savePanes();
+  renderPane(p, true);
+  setActive(ui.panes.indexOf(p));
+}
+function splitPane() {
+  if (ui.panes.length >= MAX_PANES) return false;
+  const open = new Set(ui.panes.map(p => p.view));
+  const view = ['tickets', 'projects', 'board', 'gantt', 'calendar', 'overview'].find(v => !open.has(v)) || 'tickets';
+  ui.panes.splice(ui.active + 1, 0, newPane(view));
+  ui.active += 1;
+  savePanes();
+  renderLayout();
+  return true;
+}
+function closePane(p) {
+  if (ui.panes.length < 2) return;
+  const i = ui.panes.indexOf(p);
+  ui.panes.splice(i, 1);
+  ui.active = Math.max(0, Math.min(ui.active, ui.panes.length - 1));
+  savePanes();
+  renderLayout();
+}
+
+function renderLayout() {
+  const m = $('#main');
+  m.innerHTML = ui.panes.map((p, i) => `${i ? `<div class="split" data-split="${i - 1}" role="separator" aria-orientation="vertical" aria-label="Resize panes" tabindex="0"></div>` : ''}<section class="pane glass" data-pane="${p.id}" style="--w:${p.w}" aria-label="${VN[p.view]}"></section>`).join('');
+  m.classList.toggle('multi', ui.panes.length > 1);
+  $('#splitBtn').disabled = ui.panes.length >= MAX_PANES;
+  ui.panes.forEach(p => renderPane(p, true));
+  setActive(ui.active);
+}
+
+const typingIn = el => { const a = document.activeElement; return !!a && el.contains(a) && a.matches('input:not([type=checkbox]):not([type=range]):not([type=file]),textarea,select'); };
+
+function gToday(p) { const g = $(`[data-pane="${p.id}"] .gwrap`); if (g && p.G) g.scrollLeft = Math.max(0, diffD(p.G.r0, M.today) * p.G.px - 200); }
+
+function renderPane(p, force) {
+  const el = $(`[data-pane="${p.id}"]`);
+  if (!el) return;
+  if (typingIn(el) && !force) { p.dirty = true; return; }
+  p.dirty = false;
+  const a = document.activeElement, fid = a && el.contains(a) ? a.id : null;
+  const pb = $('.pbody', el), sy = pb ? pb.scrollTop : 0;
+  const gw = $('.gwrap', el), gx = gw && gw.scrollLeft, gy = gw && gw.scrollTop;
+  const kb = $('.kb', el), kx = kb && kb.scrollLeft, ky = $$('.kbody', el).map(b => b.scrollTop);
+  const r = VR[p.view](p);
+  const multi = ui.panes.length > 1;
+  el.setAttribute('aria-label', VN[p.view]);
+  el.classList.toggle('fill', !!r.fill);
+  el.innerHTML = `<div class="ph"><h2>${esc(r.title)}</h2><div class="tools">${r.tools || ''}</div>${multi ? `<button class="ib" data-act="closePane" aria-label="Close ${VN[p.view]} pane">${IC.x}</button>` : ''}</div><div class="pbody">${r.body}</div>`;
+  const pb2 = $('.pbody', el); if (pb2) pb2.scrollTop = sy;
+  const g = $('.gwrap', el);
+  if (g) { if (p.gKeep && gw) { g.scrollLeft = gx; g.scrollTop = gy; } else { gToday(p); p.gKeep = true; } }
+  const k = $('.kb', el);
+  if (k && kb) { k.scrollLeft = kx; $$('.kbody', el).forEach((b, i) => (b.scrollTop = ky[i] || 0)); }
+  if (fid) document.getElementById(fid)?.focus();
+}
+function renderPanes(force) { ui.panes.forEach(p => renderPane(p, force)); }
+
+function lists() {
+  $('#plist').innerHTML = peopleNames().map(n => `<option value="${esc(n)}">`).join('');
+  $('#tlist').innerHTML = [...allTags().keys()].sort().map(t => `<option value="${esc(t)}">`).join('');
+  $('#pills').innerHTML = [...C.filters.values()].sort((a, b) => String(a.name).localeCompare(String(b.name))).map(f => `<span class="pill"><button data-act="useFilter" data-id="${esc(f.id)}">${esc(f.name)}</button><button class="x" data-act="rmFilter" data-id="${esc(f.id)}" aria-label="Remove saved filter ${esc(f.name)}">×</button></span>`).join('');
+}
+
+let raf = 0;
+function renderAll() {
+  raf = 0;
+  const force = S.own;
+  S.own = false;
+  M.today = ds(T0());
+  index();
+  setFilter();
+  lists();
+  renderPanes(force);
+  if (ui.open) {
+    if (!I.has(ui.open)) { if (S.ready) closeDrawer(); }
+    else if (typingIn($('#drawer'))) M.drawerDirty = true;
+    else renderDrawer(true);
+  }
+}
+function sched() { if (!raf) raf = requestAnimationFrame(renderAll); }
+hooks.sched = sched;
+
+// Re-render anything that was skipped while someone was typing in it.
+function flushDirty() {
+  ui.panes.forEach(p => { if (p.dirty) { const el = $(`[data-pane="${p.id}"]`); if (el && !typingIn(el)) renderPane(p); } });
+  if (M.drawerDirty && !typingIn($('#drawer'))) renderDrawer();
+}
+
+// ---- interact.js
+// Everything the user does: clicks, keyboard, drag and drop, dialogs.
+
+
+
+
+
+
+
+
+
+/* ---------- filter bar ---------- */
+function setQ(v) {
+  ui.q = v;
+  $('#q').value = v;
+  LS.set('fl-q', v);
+  setFilter();
+  renderPanes(true);
+  if ($('#ceQ')) ceCount();
+}
+function addQ(tok) {
+  const cur = ui.q.trim(), norm_ = s => s.replace(/"/g, '').toLowerCase();
+  if (tokenize(cur).some(t => (t.k === 'tag' || t.k === 'who') && !t.neg && norm_((t.k === 'tag' ? '#' : '@') + t.v) === norm_(tok))) return;
+  setQ((cur + ' ' + tok).trim());
+  toast('Filter: ' + ui.q);
+}
+
+/* ---------- quick add ---------- */
+function quick(pre = {}) {
+  if (!canEdit()) return;
+  const pt = pre.parent && I.get(pre.parent);
+  const type = pre.type || (pt ? CHILD[pt.type][0] : 'task');
+  ui.qa = { due: pre.due || '' };
+  modal(`<h2 id="qaH">New ${TN[type].toLowerCase()}</h2>
+  <input id="qaIn" class="big" placeholder='Title  #tag  #"two words"  @person  due:24/12  !high' autocomplete="off" aria-label="Title and details">
+  <div id="qaPrev" class="chips"></div>
+  <div class="dgrid"><label>Type<select id="qaT">${TYPES.map(t => `<option value="${t}" ${t === type ? 'selected' : ''}>${TN[t]}</option>`).join('')}</select></label><label>Parent<select id="qaP">${parentOpts(type, pre.parent || '')}</select></label></div>
+  <p class="mu sm">Dates: 24/12/2026, 24/12, today, tomorrow, +3d, +2w, eow. Priority: !urgent !high !low.</p>
+  <div class="mfoot"><span class="sp"></span><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn ghost" data-act="qaOpen">Add and open</button><button class="btn pri" data-act="qaAdd">Add</button></div>`);
+}
+function qaPreview() {
+  const p = parseQuick($('#qaIn').value), due = p.due || ui.qa.due;
+  $('#qaPrev').innerHTML = [...p.tags.map(t => `<span class="chipx">#${esc(t)}</span>`), ...p.who.map(w => `<span class="chipx">${av(w)}${esc(w)}</span>`), p.start ? `<span class="due">Start ${fd(p.start)}</span>` : '', due ? `<span class="due">Due ${fd(due)}</span>` : '', prc(p.priority)].join('');
+}
+function qaSubmit(open) {
+  const p = parseQuick($('#qaIn').value);
+  if (!p.title) { $('#qaIn').focus(); return; }
+  const type = $('#qaT').value, parent = $('#qaP').value || null;
+  if (!p.due && ui.qa.due) p.due = ui.qa.due;
+  if (p.start && p.due && p.due < p.start) p.due = p.start;
+  const it = newItem({ ...p, type, parent });
+  closeModal();
+  if (parent && ui.col.has(parent)) { ui.col.delete(parent); saveCol(); }
+  if (open) openItem(it.id); else toast(`Added ${TN[type].toLowerCase()} ${it.key}`);
+}
+
+/* ---------- boards and columns ---------- */
+const saveBoard = b => put('boards', b);
+function colEditor(boardId, colId) {
+  if (!canEdit()) return;
+  const b = getBoard(boardId);
+  const c = colId ? b.cols.find(x => x.id === colId) : { id: uid(), name: '', q: '', drop: {}, limit: 0 };
+  if (!c) return;
+  const d = c.drop || {};
+  ui.ce = { id: c.id, board: b.id };
+  modal(`<h2>${colId ? 'Edit column' : 'New column'}</h2>
+  <label class="fld">Name<input id="ceN" value="${esc(c.name)}" placeholder="e.g. Vicky to review"></label>
+  <label class="fld">Show cards matching<input id="ceQ" value="${esc(c.q)}" placeholder='#EPACC #"Vicky needs to look at this" due<24/12/2026' autocomplete="off" spellcheck="false"></label>
+  <p class="mu sm" id="ceCount"></p>
+  <div class="ins"><span class="mu">Add:</span>
+    <select id="ceT" aria-label="Tag"><option value="">Tag…</option>${[...allTags().keys()].sort().map(t => `<option value="${esc(t)}">#${esc(t)}</option>`).join('')}</select>
+    <select id="ceP" aria-label="Person"><option value="">Person…</option>${peopleNames().map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
+    <select id="ceS" aria-label="Status"><option value="">Status…</option>${STS.map(s => `<option value="${s}">${SN[s]}</option>`).join('')}<option value="is:overdue">Overdue</option><option value="is:open">Open</option></select>
+    <label class="inl mu">Due before <input type="date" id="ceD"></label></div>
+  <fieldset><legend>When a card is dropped here</legend><div class="row3">
+    <label class="fld">Set status<select id="ceDs"><option value="">Leave as is</option>${STS.map(s => `<option value="${s}" ${d.status === s ? 'selected' : ''}>${SN[s]}</option>`).join('')}</select></label>
+    <label class="fld">Add tag<input id="ceDt" list="tlist" value="${esc(d.tag || '')}" placeholder="EPACC"></label>
+    <label class="fld">Assign to<input id="ceDw" list="plist" value="${esc(d.who || '')}" placeholder="Vicky"></label></div>
+    <p class="mu sm">Dropped cards also get any tags and people this column’s filter asks for. A tag added here comes off when the card moves to another column on this board.</p></fieldset>
+  <label class="fld">Card limit (0 for none)<input type="number" min="0" id="ceL" value="${+c.limit || 0}"></label>
+  <div class="mfoot">${colId ? '<button class="btn ghost" data-act="colMove" data-dir="-1">Move left</button><button class="btn ghost" data-act="colMove" data-dir="1">Move right</button><button class="btn danger" data-act="colDel">Delete</button>' : ''}<span class="sp"></span><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="colSave">Save</button></div>`, 'ce');
+  ceCount();
+}
+function ceCount() { const q = $('#ceQ'); if (!q) return; const n = vis().filter(compile(q.value)).length; $('#ceCount').textContent = `${n} card${n === 1 ? '' : 's'} match now${filtering() ? ' (within the current filter)' : ''}.`; }
+function ceIns(tok) { const q = $('#ceQ'); q.value = (q.value.trim() + ' ' + tok).trim(); ceCount(); }
+
+// Make a card fit the column it was dropped in.
+function applyDrop(it, tc, fc) {
+  const d = tc.drop || {}, fd_ = (fc && fc.drop) || {};
+  if (fd_.tag && (!d.tag || fd_.tag.toLowerCase() !== d.tag.toLowerCase())) it.tags = it.tags.filter(t => t.toLowerCase() !== fd_.tag.toLowerCase());
+  if (d.status) setStatus(it, d.status);
+  if (d.tag && !hasTag(it, d.tag)) it.tags.push(d.tag);
+  if (d.who && !it.who.includes(d.who)) { it.who.push(d.who); ensurePerson(d.who); }
+  for (const t of tokenize(tc.q || '')) {
+    if (t.neg || !t.v || String(t.v).includes('|')) continue;
+    if (t.k === 'tag' && !hasTag(it, t.v)) it.tags.push(t.v);
+    if (t.k === 'who' && t.v !== 'none' && !it.who.some(w => w.toLowerCase() === t.v.toLowerCase())) { it.who.push(t.v); ensurePerson(t.v); }
+    if ((t.k === 'status' || t.k === 's') && STS.includes(t.v) && !d.status) setStatus(it, t.v);
+  }
+}
+function boardDrop(id, fromCol, fromBoard, toCol, toBoard) {
+  const tb = getBoard(toBoard), tc = tb.cols.find(c => c.id === toCol);
+  if (!tc || !I.has(id) || (fromCol === toCol && fromBoard === toBoard)) return;
+  const fc = fromBoard === toBoard ? tb.cols.find(c => c.id === fromCol) : null;
+  snap([id]);
+  const it = clone(I.get(id));
+  applyDrop(it, tc, fc);
+  save(it);
+  toast(compile(tc.q)(norm(it)) ? `Moved to ${tc.name}` : `Updated, but it still doesn’t match the filter for ${tc.name} (check its dates)`, true);
+}
+function calDrop(id, day) {
+  const it0 = I.get(id);
+  if (!it0) return;
+  snap([id]);
+  const it = clone(it0);
+  if (it.start && it.due) { const dur = diffD(it.start, it.due); it.due = day; it.start = addD(day, -dur); }
+  else if (it.due || !it.start) it.due = day;
+  else it.start = day;
+  save(it);
+  toast(`${it.title}: ${it.start ? fd(it.start) + ' – ' : 'due '}${fd(it.due || it.start)}`, true);
+}
+
+/* ---------- drag and drop: cards and calendar chips ---------- */
+let drag = null, gd = null, sp = null, justDragged = 0;
+function startDrag() {
+  const r = drag.el.getBoundingClientRect(), g = drag.el.cloneNode(true);
+  g.classList.add('dghost'); g.removeAttribute('data-card'); g.style.width = r.width + 'px';
+  drag.ox = drag.x - r.left; drag.oy = drag.y - r.top;
+  document.body.appendChild(g);
+  drag.g = g; drag.on = true;
+  drag.el.classList.add('dragging');
+  document.body.classList.add('dragmode');
+  moveGhost(drag.x, drag.y);
+}
+function moveGhost(x, y) {
+  drag.g.style.transform = `translate(${x - drag.ox}px,${y - drag.oy}px) rotate(1.5deg)`;
+  const el = document.elementFromPoint(x, y), t = el && el.closest('[data-drop]');
+  if (t !== drag.over) { drag.over && drag.over.classList.remove('hov'); t && t.classList.add('hov'); drag.over = t; }
+  const kb = el && el.closest('.kb');
+  if (kb) { const r = kb.getBoundingClientRect(); if (x > r.right - 70) kb.scrollLeft += 14; else if (x < r.left + 70) kb.scrollLeft -= 14; }
+}
+function endDrag(commit) {
+  if (!drag) return;
+  clearTimeout(drag.timer);
+  const d = drag;
+  drag = null;
+  if (!d.on) return;
+  justDragged = Date.now();
+  d.g.remove();
+  d.el.classList.remove('dragging');
+  document.body.classList.remove('dragmode');
+  d.over && d.over.classList.remove('hov');
+  if (!commit || !d.over) return;
+  const k = d.over.dataset.kind, v = d.over.dataset.drop;
+  if (k === 'col') boardDrop(d.id, d.from, d.fb, v, d.over.dataset.board);
+  else if (k === 'day') calDrop(d.id, v);
+}
+
+/* ---------- drag: Gantt bars ---------- */
+function ganttDown(e, el) {
+  const it = I.get(el.dataset.gbar), p = paneOf(el);
+  if (!it || !p.G) return;
+  e.preventDefault();
+  const h = e.target.closest('[data-h]');
+  gd = { el, it, G: p.G, mode: h ? h.dataset.h : 'move', x: e.clientX, s: it.start || it.due, d: it.due && it.start && it.due >= it.start ? it.due : it.start || it.due, ms: !!el.dataset.ms, moved: false };
+  try { el.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+}
+function ganttMove(e) {
+  const dx = e.clientX - gd.x, G = gd.G;
+  if (Math.abs(dx) > 3) gd.moved = true;
+  if (!gd.moved) return;
+  const dd = Math.round(dx / G.px);
+  let s = gd.s, d = gd.d;
+  if (gd.mode === 'move' || gd.ms) { s = addD(gd.s, dd); d = addD(gd.d, dd); }
+  else if (gd.mode === 'l') { s = addD(gd.s, dd); if (s > d) s = d; }
+  else { d = addD(gd.d, dd); if (d < s) d = s; }
+  gd.ns = s; gd.nd = d;
+  if (gd.ms) gd.el.style.left = diffD(G.r0, d) * G.px + G.px / 2 + 'px';
+  else { gd.el.style.left = diffD(G.r0, s) * G.px + 'px'; gd.el.style.width = (diffD(s, d) + 1) * G.px + 'px'; }
+  tip(gd.ms ? 'Due ' + fd(d) : `${fd(s)} – ${fd(d)} · ${diffD(s, d) + 1} days`, e.clientX, e.clientY);
+}
+function ganttUp() {
+  const g = gd;
+  gd = null;
+  hideTip();
+  justDragged = Date.now();
+  if (!g.moved) { openItem(g.it.id); return; }
+  if (!g.ns || !canEdit()) { renderPanes(true); return; }
+  snap([g.it.id]);
+  const it = clone(g.it);
+  if (g.ms) it.due = g.nd;
+  else { it.start = g.ns; if (it.due || g.nd !== g.ns) it.due = g.nd; }
+  save(it);
+  toast(`${it.title}: ${it.start ? fd(it.start) + ' – ' : 'due '}${fd(it.due || it.start)}`, true);
+}
+
+/* ---------- drag: pane dividers ---------- */
+function splitDown(e, el) {
+  const i = +el.dataset.split, a = ui.panes[i], b = ui.panes[i + 1];
+  const ea = $(`[data-pane="${a.id}"]`), eb = $(`[data-pane="${b.id}"]`);
+  sp = { a, b, ea, eb, x: e.clientX, wa: ea.offsetWidth, wb: eb.offsetWidth, sum: a.w + b.w };
+  e.preventDefault();
+  try { el.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+  document.body.classList.add('resizing');
+}
+function splitMove(e) {
+  const tot = sp.wa + sp.wb, na = Math.max(280, Math.min(tot - 280, sp.wa + e.clientX - sp.x));
+  sp.a.w = (sp.sum * na) / tot; sp.b.w = sp.sum - sp.a.w;
+  sp.ea.style.setProperty('--w', sp.a.w); sp.eb.style.setProperty('--w', sp.b.w);
+}
+function nudgeSplit(el, dir) {
+  const i = +el.dataset.split, a = ui.panes[i], b = ui.panes[i + 1], step = (a.w + b.w) * 0.05;
+  if (a.w + dir * step < 0.25 || b.w - dir * step < 0.25) return;
+  a.w += dir * step; b.w -= dir * step;
+  $(`[data-pane="${a.id}"]`).style.setProperty('--w', a.w);
+  $(`[data-pane="${b.id}"]`).style.setProperty('--w', b.w);
+  savePanes();
+}
+
+/* ---------- bulk edits, delete, duplicate, export ---------- */
+function bulk(p, fn, msg) {
+  if (!canEdit()) return;
+  const ids = [...p.sel].filter(id => I.has(id));
+  snap(ids);
+  for (const id of ids) { const o = clone(I.get(id)); fn(o); save(o); }
+  toast(msg || `Updated ${ids.length} item${ids.length === 1 ? '' : 's'}`, true);
+}
+function arm(el, fn) {
+  if (el.classList.contains('armed')) { fn(); return; }
+  const t = el.textContent;
+  el.classList.add('armed');
+  el.textContent = 'Click again to confirm';
+  setTimeout(() => { if (el.isConnected) { el.classList.remove('armed'); el.textContent = t; } }, 3500);
+}
+function delIds(ids) { snap(ids); ids.forEach(id => del('items', id)); toast(`Deleted ${ids.length} item${ids.length === 1 ? '' : 's'}`, true); }
+function toCSV(list) {
+  const q = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  return [['ID', 'Title', 'Type', 'Parent', 'Status', 'Priority', 'People', 'Tags', 'Start', 'Due', 'Progress'].join(','), ...list.map(it => [it.key, it.title, TN[it.type], crumb(it), SN[it.status], it.priority, it.who.join('; '), it.tags.join('; '), it.start, it.due, prog(it)].map(q).join(','))].join('\n');
+}
+function dupTree(id) {
+  const all = [I.get(id), ...desc(id)], map = new Map(all.map(x => [x.id, uid()]));
+  let k = nextKey();
+  const ts = Date.now();
+  all.forEach((x, i) => {
+    const o = clone(x);
+    o.id = map.get(x.id); o.key = 'FL-' + k++;
+    o.parent = x.id === id ? x.parent : map.get(x.parent);
+    if (x.id === id) { o.title += ' (copy)'; o.order = ts; }
+    o.created = ts + i; o.comments = [];
+    o.blockedBy = o.blockedBy.map(b => map.get(b) || b);
+    put('items', o);
+  });
+  openItem(map.get(id));
+  toast(`Duplicated ${all.length} item${all.length === 1 ? '' : 's'}`);
+}
+function importData(d) {
+  if (!canEdit()) return;
+  let n = 0;
+  for (const k of ['items', 'people', 'boards', 'filters']) for (const o of Array.isArray(d[k]) ? d[k] : []) {
+    if (o && typeof o === 'object' && o.id && /^[\w.~:@+-]{1,120}$/.test(String(o.id))) { put(k, o); if (k === 'items') n++; }
+  }
+  closeModal();
+  toast(`Imported ${n} items`);
+}
+
+const HELP = `<h2>Filter syntax</h2><p class="mu">Works in the filter bar (every pane) and in board columns. Terms combine with AND.</p><div class="help">
+<code>#EPACC</code><span>has the tag</span><code>#"Vicky needs to look at this"</code><span>a tag with spaces</span><code>#EPACC|#Admin</code><span>either tag</span><code>-#Admin</code><span>exclude (works with any term)</span>
+<code>@Vicky</code><span>assigned to Vicky; <code>@none</code> for unassigned</span><code>due&lt;24/12/2026</code><span>also <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>due:today</code> <code>due:none</code></span>
+<code>start&gt;=+7d</code><span>dates: 24/12/2026, 24/12, 2026-12-24, today, tomorrow, +3d, -1w, +1m, eow, eom</span>
+<code>status:doing</code><span>todo, doing, review, done</span><code>is:overdue</code><span>also is:open, is:done, is:blocked, is:unscheduled, is:unassigned</span>
+<code>type:task</code><span>project, subproject, task, subtask</span><code>p:high</code><span>urgent, high, med, low</span><code>progress&lt;50</code><span>progress threshold</span>
+<code>in:"Cameroon"</code><span>inside a parent whose title contains this</span><code>visa</code><span>plain words search titles and notes</span></div>
+<p class="mu sm">Keys: N new item · / filter · 1–6 view in the active pane · \\ split · Esc close · Ctrl/⌘ K new item.</p><div class="mfoot"><span class="sp"></span><button class="btn pri" data-act="closeModal">Done</button></div>`;
+
+function settings() {
+  const people = [...C.people.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  modal(`<h2>Settings and data</h2>
+  <label class="fld">Your name, shown on comments<input id="stMe" value="${esc(ui.me)}" placeholder="e.g. Hugh"></label>
+  <div class="dsec"><div class="dl">People</div><ul class="plist">${people.map(p => `<li>${av(String(p.name))}<span class="sp">${esc(p.name)}</span><button class="btn sm ghost" data-act="rmPerson" data-id="${esc(p.id)}">Remove</button></li>`).join('') || '<li class="mu">No one yet. People are added when you assign them.</li>'}</ul>
+    <form id="stP" class="kadd2"><input id="stPin" placeholder="Add a person" aria-label="Add a person"><button class="btn sm">Add</button></form><p class="mu sm">Removing someone here keeps them on items they’re assigned to.</p></div>
+  <div class="dsec"><div class="dl">Backup</div><div class="mfoot"><button class="btn sm ghost" data-act="exportJSON">Export JSON</button><button class="btn sm ghost" data-act="csvAll">Export CSV</button><label class="btn sm ghost">Import JSON file<input type="file" id="stFile" accept="application/json,.json" hidden></label></div>
+    <textarea id="stImp" rows="3" placeholder="…or paste a JSON backup here" aria-label="Import JSON"></textarea><div class="mfoot"><button class="btn sm ghost" data-act="importJSON">Import pasted JSON</button><span class="mu sm">${I.size} items · ${S.mode === 'db' ? 'saved and shared with everyone who can edit this artifact' : 'saved in this browser'}</span></div></div>
+  <div class="mfoot"><span class="sp"></span><button class="btn pri" data-act="closeModal">Done</button></div>`);
+}
+
+/* ---------- named actions (data-act) ---------- */
+const ACT = {
+  view: el => setView(el.dataset.v),
+  split: () => { if (!splitPane()) toast(`Up to ${MAX_PANES} panes side by side`); },
+  closePane: (el, e, p) => closePane(p),
+  newProject: () => quick({ type: 'project' }),
+  newTask: () => quick({ type: 'task' }),
+  expandAll: () => { ui.col.clear(); saveCol(); renderPanes(true); },
+  collapseAll: () => { for (const it of I.values()) if (kids(it.id).length) ui.col.add(it.id); saveCol(); renderPanes(true); },
+  sort: (el, e, p) => { const k = el.dataset.k; p.sort = [k, p.sort[0] === k ? -p.sort[1] : 1]; savePanes(); renderPane(p, true); },
+  csv: () => copy(toCSV(vis()), 'CSV copied: paste into Excel or Sheets'),
+  csvAll: () => download('annas-project-planner.csv', toCSV([...I.values()]), 'text/csv', 'CSV exported'),
+  bulkDel: (el, e, p) => arm(el, () => {
+    const ids = new Set();
+    for (const id of p.sel) if (I.has(id)) { ids.add(id); desc(id).forEach(d => ids.add(d.id)); }
+    p.sel.clear();
+    if (canEdit()) delIds([...ids]);
+  }),
+  clearSel: (el, e, p) => { p.sel.clear(); renderPane(p, true); },
+  board: (el, e, p) => { p.board = el.dataset.id; savePanes(); renderPane(p, true); },
+  newBoard: (el, e, p) => {
+    if (!canEdit()) return;
+    const b = { id: uid(), name: 'New board', order: Date.now(), cols: [{ id: uid(), name: 'All open', q: 'is:open', drop: {}, limit: 0 }] };
+    saveBoard(b); p.board = b.id; savePanes(); ACT.editBoard(el, e, p);
+  },
+  editBoard: (el, e, p) => {
+    if (!canEdit()) return;
+    const b = getBoard(p.board);
+    ui.be = b.id;
+    modal(`<h2>Board settings</h2><label class="fld">Board name<input id="bdN" value="${esc(b.name)}"></label><p class="mu sm">Each column has its own filter, so a card can appear in several columns. The filter bar at the top narrows every column at once.</p><div class="mfoot"><button class="btn danger" data-act="boardDel">Delete board</button><span class="sp"></span><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="boardSave">Save</button></div>`);
+  },
+  boardSave: () => { const b = clone(getBoard(ui.be)); b.name = $('#bdN').value.trim() || 'Board'; saveBoard(b); closeModal(); },
+  boardDel: el => arm(el, () => { const id = ui.be; if (C.boards.has(id)) del('boards', id); ui.panes.forEach(p => { if (p.board === id) p.board = 'default'; }); savePanes(); closeModal(); toast('Board deleted'); }),
+  newCol: (el, e, p) => colEditor(p.board, null),
+  editCol: (el, e, p) => colEditor(p.board, el.dataset.id),
+  colSave: () => {
+    if (!ui.ce) return;
+    const b = clone(getBoard(ui.ce.board));
+    const c = { id: ui.ce.id, name: $('#ceN').value.trim() || 'Untitled', q: $('#ceQ').value.trim(), drop: { status: $('#ceDs').value, tag: $('#ceDt').value.trim().replace(/^#+/, ''), who: $('#ceDw').value.trim().replace(/^@+/, '') }, limit: Math.max(0, +$('#ceL').value || 0) };
+    const i = b.cols.findIndex(x => x.id === c.id);
+    if (i < 0) b.cols.push(c); else b.cols[i] = c;
+    if (c.drop.who) ensurePerson(c.drop.who);
+    saveBoard(b);
+    closeModal();
+  },
+  colMove: el => { const b = clone(getBoard(ui.ce.board)), i = b.cols.findIndex(x => x.id === ui.ce.id), j = i + +el.dataset.dir; if (i < 0 || j < 0 || j >= b.cols.length) return; [b.cols[i], b.cols[j]] = [b.cols[j], b.cols[i]]; saveBoard(b); closeModal(); },
+  colDel: el => arm(el, () => { const b = clone(getBoard(ui.ce.board)); b.cols = b.cols.filter(x => x.id !== ui.ce.id); saveBoard(b); closeModal(); }),
+  zoom: (el, e, p) => { p.zoom = el.dataset.z; p.gKeep = false; savePanes(); renderPane(p, true); },
+  gToday: (el, e, p) => gToday(p),
+  calPrev: (el, e, p) => { const d = pd(p.cal); d.setMonth(d.getMonth() - 1); p.cal = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01`; renderPane(p, true); },
+  calNext: (el, e, p) => { const d = pd(p.cal); d.setMonth(d.getMonth() + 1); p.cal = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01`; renderPane(p, true); },
+  calToday: (el, e, p) => { p.cal = null; renderPane(p, true); },
+  calMode: (el, e, p) => { p.calMode = el.dataset.m; savePanes(); renderPane(p, true); },
+  addOn: el => quick({ due: el.dataset.d }),
+  more: (el, e, p) => { const d = el.dataset.d; modal(`<h2>${fd(d)}</h2><ul class="rows">${itemsOnDay(p, d).map(rowLi).join('')}</ul><div class="mfoot"><span class="sp"></span><button class="btn pri" data-act="closeModal">Done</button></div>`); },
+  closeDrawer,
+  rmWho: el => { const it = curItem(); if (!it || !canEdit()) return; const o = clone(it); o.who = o.who.filter(w => w !== el.dataset.v); save(o); renderDrawer(true); },
+  rmTag: el => { const it = curItem(); if (!it || !canEdit()) return; const o = clone(it); o.tags = o.tags.filter(w => w !== el.dataset.v); save(o); renderDrawer(true); },
+  rmBlk: el => { const it = curItem(); if (!it || !canEdit()) return; const o = clone(it); o.blockedBy = o.blockedBy.filter(w => w !== el.dataset.v); save(o); renderDrawer(true); },
+  dup: () => { if (canEdit() && curItem()) dupTree(ui.open); },
+  delItem: el => arm(el, () => { const it = curItem(); if (!it || !canEdit()) return; const ids = [it.id, ...desc(it.id).map(d => d.id)]; closeDrawer(); delIds(ids); }),
+  closeModal,
+  qaAdd: () => qaSubmit(false),
+  qaOpen: () => qaSubmit(true),
+  settings,
+  help: () => modal(HELP),
+  saveFilter: () => {
+    if (!ui.q.trim()) { toast('Type a filter first, then save it.'); return; }
+    if (!canEdit()) return;
+    modal(`<h2>Save filter</h2><p><code>${esc(ui.q)}</code></p><label class="fld">Name<input id="sfN" placeholder="e.g. EPACC this week"></label><div class="mfoot"><span class="sp"></span><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="sfSave">Save</button></div>`);
+  },
+  sfSave: () => { put('filters', { id: uid(), name: $('#sfN').value.trim() || ui.q, q: ui.q }); closeModal(); },
+  useFilter: el => { const f = C.filters.get(el.dataset.id); if (f) setQ(String(f.q || '')); },
+  rmFilter: el => { if (canEdit()) del('filters', el.dataset.id); },
+  clearQ: () => setQ(''),
+  hide: () => { ui.hide = !ui.hide; LS.set('fl-hide', ui.hide); $('#hideBtn').setAttribute('aria-pressed', ui.hide); setFilter(); renderPanes(true); },
+  undo: () => { $('#toast').hidden = true; undo(); },
+  rmPerson: el => { if (!canEdit()) return; del('people', el.dataset.id); setTimeout(settings, 0); },
+  exportJSON: () => download('annas-project-planner-backup.json', JSON.stringify({ app: 'annas-project-planner', v: 1, items: [...I.values()], people: [...C.people.values()], boards: [...C.boards.values()], filters: [...C.filters.values()] }, null, 1), 'application/json', 'Backup exported'),
+  importJSON: () => { let d; try { d = JSON.parse($('#stImp').value); } catch (e) { toast('That isn’t valid JSON.'); return; } importData(d); },
+};
+
+/* ---------- wiring ---------- */
+function initInteract() {
+  document.addEventListener('pointerdown', e => {
+    const pane = e.target.closest('[data-pane]');
+    if (pane) setActive(ui.panes.findIndex(p => p.id === pane.dataset.pane));
+    if (e.button > 0) return;
+    const spl = e.target.closest('[data-split]');
+    if (spl) { splitDown(e, spl); return; }
+    const gb = e.target.closest('[data-gbar]');
+    if (gb) { if (S.ready && !S.ro) ganttDown(e, gb); return; }
+    const c = e.target.closest('[data-card]');
+    if (!c || e.target.closest('button,input,select,textarea,[data-addq]') || !S.ready || S.ro) return;
+    drag = { el: c, id: c.dataset.card, from: c.dataset.from, fb: c.dataset.fb, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== 'mouse' };
+    if (drag.touch) drag.timer = setTimeout(() => { if (drag && !drag.on) startDrag(); }, 320); // touch: press and hold
+  });
+  document.addEventListener('pointermove', e => {
+    if (sp) { splitMove(e); return; }
+    if (gd) { ganttMove(e); return; }
+    if (!drag) return;
+    if (!drag.on) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      if (drag.touch) { clearTimeout(drag.timer); drag = null; return; }
+      startDrag();
+    }
+    moveGhost(e.clientX, e.clientY);
+  });
+  document.addEventListener('pointerup', () => {
+    if (sp) { sp = null; document.body.classList.remove('resizing'); savePanes(); return; }
+    if (gd) { ganttUp(); return; }
+    endDrag(true);
+  });
+  document.addEventListener('pointercancel', () => {
+    if (sp) { sp = null; document.body.classList.remove('resizing'); return; }
+    if (gd) { gd = null; hideTip(); renderPanes(true); return; }
+    endDrag(false);
+  });
+  document.addEventListener('touchmove', e => { if ((drag && drag.on) || gd || sp) e.preventDefault(); }, { passive: false });
+  document.addEventListener('focusin', e => { const pane = e.target.closest && e.target.closest('[data-pane]'); if (pane) setActive(ui.panes.findIndex(p => p.id === pane.dataset.pane)); });
+  document.addEventListener('focusout', () => setTimeout(flushDirty, 0));
+
+  document.addEventListener('click', e => {
+    if (Date.now() - justDragged < 200 && e.target.closest('[data-card],[data-gbar],[data-sched]')) { e.preventDefault(); return; }
+    const t = e.target, p = paneOf(t);
+    let el;
+    if ((el = t.closest('[data-act]'))) { const f = ACT[el.dataset.act]; if (f) { e.preventDefault(); f(el, e, p); } return; }
+    if ((el = t.closest('[data-addq]'))) { addQ(el.dataset.addq); return; }
+    if ((el = t.closest('[data-done]'))) {
+      if (!canEdit()) return;
+      const it = I.get(el.dataset.done);
+      if (!it) return;
+      snap([it.id]);
+      const o = clone(it);
+      setStatus(o, it.status === 'done' ? 'todo' : 'done');
+      if (it.status === 'done') o.progress = 0;
+      save(o);
+      toast(o.status === 'done' ? 'Marked done' : 'Reopened', true);
+      return;
+    }
+    if ((el = t.closest('[data-tog]'))) { const id = el.dataset.tog; ui.col.has(id) ? ui.col.delete(id) : ui.col.add(id); saveCol(); renderPanes(true); return; }
+    if ((el = t.closest('[data-add]'))) { quick({ parent: el.dataset.add, type: el.dataset.t }); return; }
+    if ((el = t.closest('[data-sched]')) && !t.closest('[data-gbar]')) {
+      const it = I.get(el.dataset.sched);
+      if (it && !it.start && !it.due && p.G && canEdit()) {
+        const r = el.getBoundingClientRect(), d = addD(p.G.r0, Math.floor((e.clientX - r.left) / p.G.px));
+        snap([it.id]);
+        const o = clone(it);
+        o.start = d; o.due = addD(d, p.zoom === 'day' ? 2 : p.zoom === 'week' ? 6 : 13);
+        save(o);
+        toast(`Scheduled ${fd(o.start)} – ${fd(o.due)}`, true);
+      }
+      return;
+    }
+    if ((el = t.closest('[data-open]'))) { if (t.closest('input,select,textarea,label')) return; openItem(el.dataset.open); }
+  });
+
+  document.addEventListener('change', e => {
+    const t = e.target, p = paneOf(t);
+    if (t.closest('#drawer')) return;
+    if (t.dataset.sel) { t.checked ? p.sel.add(t.dataset.sel) : p.sel.delete(t.dataset.sel); renderPane(p, true); return; }
+    if ('selall' in t.dataset) { if (t.checked) vis().forEach(i => p.sel.add(i.id)); else p.sel.clear(); renderPane(p, true); return; }
+    const b = t.dataset.bulk, v = t.value.trim();
+    if (b && v) {
+      if (b === 'status') bulk(p, o => setStatus(o, v));
+      else if (b === 'priority') bulk(p, o => (o.priority = v));
+      else if (b === 'due') bulk(p, o => { o.due = v; if (o.start > o.due) o.start = o.due; });
+      else if (b === 'who') { const n = v.replace(/^@+/, ''); ensurePerson(n); bulk(p, o => { if (!o.who.includes(n)) o.who.push(n); }, 'Assigned ' + n); }
+      else if (b === 'tag') { const n = v.replace(/^#+/, ''); bulk(p, o => { if (!hasTag(o, n)) o.tags.push(n); }, 'Tagged #' + n); }
+      return;
+    }
+    if (t.id === 'qaT') { $('#qaP').innerHTML = parentOpts(t.value, $('#qaP').value); $('#qaH').textContent = 'New ' + TN[t.value].toLowerCase(); return; }
+    if (t.id === 'ceT' && t.value) { ceIns(qtag(t.value)); t.value = ''; return; }
+    if (t.id === 'ceP' && t.value) { ceIns(qwho(t.value)); t.value = ''; return; }
+    if (t.id === 'ceS' && t.value) { ceIns(t.value.startsWith('is:') ? t.value : 'status:' + t.value); t.value = ''; return; }
+    if (t.id === 'ceD' && t.value) { const d = pd(t.value); ceIns(`due<${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`); t.value = ''; return; }
+    if (t.id === 'stMe') { ui.me = t.value.trim(); LS.set('fl-me', ui.me); return; }
+    if (t.id === 'stFile' && t.files[0]) { t.files[0].text().then(txt => { try { importData(JSON.parse(txt)); } catch (err) { toast('That file isn’t a valid backup.'); } }); }
+  });
+
+  let qTimer = 0;
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.id === 'q') { clearTimeout(qTimer); qTimer = setTimeout(() => { ui.q = t.value; LS.set('fl-q', ui.q); setFilter(); renderPanes(true); }, 140); }
+    else if (t.id === 'qaIn') qaPreview();
+    else if (t.id === 'ceQ') ceCount();
+  });
+
+  document.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target;
+    if (f.classList.contains('kadd')) {
+      const inp = f.querySelector('input'), v = inp.value.trim();
+      if (!v || !canEdit()) return;
+      const c = getBoard(f.dataset.board).cols.find(x => x.id === f.dataset.col);
+      const p = parseQuick(v);
+      if (!c || !p.title) return;
+      const n = norm({ ...p, id: 'tmp', type: 'task' });
+      applyDrop(n, c, null);
+      delete n.id;
+      const it = newItem(n);
+      inp.value = '';
+      toast(`Added ${it.key}`);
+    } else if (f.id === 'stP') {
+      const v = $('#stPin').value.trim();
+      if (v && canEdit()) { ensurePerson(v); setTimeout(settings, 0); }
+    }
+  });
+
+  document.addEventListener('keydown', e => {
+    const t = e.target, typing = t.closest && t.closest('input,textarea,select,[contenteditable]');
+    if (e.key === 'Escape') {
+      if (!$('#modal').hidden) closeModal();
+      else if (drag) endDrag(false);
+      else if (!$('#drawer').hidden) closeDrawer();
+      else if (t.id === 'q' && ui.q) setQ('');
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); quick(); return; }
+    if (t.id === 'qaIn' && e.key === 'Enter') { e.preventDefault(); qaSubmit(e.metaKey || e.ctrlKey); return; }
+    if (t.id === 'sfN' && e.key === 'Enter') { e.preventDefault(); ACT.sfSave(); return; }
+    if (t.dataset && t.dataset.split && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); nudgeSplit(t, e.key === 'ArrowLeft' ? -1 : 1); return; }
+    if (typing || e.metaKey || e.ctrlKey || e.altKey || !$('#modal').hidden) return;
+    if (e.key === 'n' || e.key === 'N') { e.preventDefault(); quick(); }
+    else if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
+    else if (e.key === '\\') { e.preventDefault(); ACT.split(); }
+    else if (/^[1-6]$/.test(e.key)) setView(VIEWS[+e.key - 1]);
+    else if ((e.key === 'Enter' || e.key === ' ') && t.dataset && t.dataset.open && !t.closest('button')) { e.preventDefault(); openItem(t.dataset.open); }
+  });
+
+  $('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') closeModal(); });
+  addEventListener('hashchange', routeHash);
+}
+
+// ---- main.js
+// Entry point.
+
+
+
+
+
+
+
+// Fill the static chrome.
+$('#nav').innerHTML = VIEWS.map(v => `<button data-act="view" data-v="${v}">${VN[v]}</button>`).join('');
+$('#splitBtn').innerHTML = IC.split;
+$('#setBtn').innerHTML = IC.gear;
+$('#helpBtn').innerHTML = IC.help;
+$('#qIcon').outerHTML = IC.search;
+$('#q').value = ui.q;
+$('#hideBtn').setAttribute('aria-pressed', ui.hide);
+
+initDrawer();
+initInteract();
+index();
+setFilter();
+loadPanes();
+renderLayout();
+initStore();
+
+})();
+</script>
+</body>
+</html>
