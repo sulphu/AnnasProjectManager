@@ -79,3 +79,4 @@ src/views/*.js        overview, projects, tickets, board, gantt, calendar
 ```
 
 No framework: plain ES modules, so each view is a function that returns HTML for a pane.
+# AnnasProjectManager
