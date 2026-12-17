@@ -2,6 +2,7 @@
 import { $, esc, uid, clone, pad, pd, addD, diffD, fd, LS, TYPES, TN, CHILD, STS, SN, PRI, VIEWS, MAX_PANES } from './util.js';
 import { C, I, M, S, ui, kids, desc, prog, crumb, hasTag, setStatus, peopleNames, allTags, ensurePerson, put, del, save, newItem, snap, undo, norm, nextKey, saveCol, lineageTags, mergeTags } from './state.js';
 import { tokenize, compile, parseQuick, vis, filtering, setFilter, qtag, qwho } from './query.js';
+import { describeRepeat } from './repeat.js';
 import { av, prc, rowLi, modal, closeModal, toast, tip, hideTip, copy, download } from './ui.js';
 import { canEdit } from './store.js';
 import { openItem, closeDrawer, curItem, renderDrawer, parentOpts } from './drawer.js';
@@ -47,7 +48,7 @@ function qaInhUpdate() {
 }
 function qaPreview() {
   const p = parseQuick($('#qaIn').value), due = p.due || ui.qa.due;
-  $('#qaPrev').innerHTML = [...p.tags.map(t => `<span class="chipx">#${esc(t)}</span>`), ...p.who.map(w => `<span class="chipx">${av(w)}${esc(w)}</span>`), p.start ? `<span class="due">Start ${fd(p.start)}</span>` : '', due ? `<span class="due">Due ${fd(due)}</span>` : '', prc(p.priority)].join('');
+  $('#qaPrev').innerHTML = [...p.tags.map(t => `<span class="chipx">#${esc(t)}</span>`), ...p.who.map(w => `<span class="chipx">${av(w)}${esc(w)}</span>`), p.start ? `<span class="due">Start ${fd(p.start)}</span>` : '', due ? `<span class="due">Due ${fd(due)}</span>` : '', p.repeat ? `<span class="due">↻ ${esc(describeRepeat(p.repeat))}</span>` : '', prc(p.priority)].join('');
 }
 function qaSubmit(open) {
   const p = parseQuick($('#qaIn').value);
@@ -254,7 +255,7 @@ function dupTree(id) {
     o.id = map.get(x.id); o.key = 'FL-' + k++;
     o.parent = x.id === id ? x.parent : map.get(x.parent);
     if (x.id === id) { o.title += ' (copy)'; o.order = ts; }
-    o.created = ts + i; o.comments = [];
+    o.created = ts + i; o.comments = []; o.repeatedTo = '';
     o.blockedBy = o.blockedBy.map(b => map.get(b) || b);
     put('items', o);
   });
@@ -275,7 +276,7 @@ const HELP = `<h2>Filter syntax</h2><p class="mu">Works in the filter bar (every
 <code>#EPACC</code><span>has the tag</span><code>#"Vicky needs to look at this"</code><span>a tag with spaces</span><code>#EPACC|#Admin</code><span>either tag</span><code>-#Admin</code><span>exclude (works with any term)</span>
 <code>@Vicky</code><span>assigned to Vicky; <code>@none</code> for unassigned</span><code>due&lt;24/12/2026</code><span>also <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>due:today</code> <code>due:none</code></span>
 <code>start&gt;=+7d</code><span>dates: 24/12/2026, 24/12, 2026-12-24, today, tomorrow, +3d, -1w, +1m, eow, eom</span>
-<code>status:doing</code><span>todo, doing, review, done</span><code>is:overdue</code><span>also is:open, is:done, is:blocked, is:unscheduled, is:unassigned</span>
+<code>status:doing</code><span>todo, doing, review, done</span><code>is:overdue</code><span>also is:open, is:done, is:blocked, is:unscheduled, is:unassigned, is:repeating</span>
 <code>type:task</code><span>project, subproject, task, subtask</span><code>p:high</code><span>urgent, high, med, low</span><code>progress&lt;50</code><span>progress threshold</span>
 <code>in:"Cameroon"</code><span>inside a parent whose title contains this</span><code>visa</code><span>plain words search titles and notes</span></div>
 <p class="mu sm">Keys: N new item · / filter · 1–6 view in the active pane · \\ split · Esc close · Ctrl/⌘ K new item.</p><div class="mfoot"><span class="sp"></span><button class="btn pri" data-act="closeModal">Done</button></div>`;
@@ -287,7 +288,7 @@ function settings() {
   <div class="dsec"><div class="dl">People</div><ul class="plist">${people.map(p => `<li>${av(String(p.name))}<span class="sp">${esc(p.name)}</span><button class="btn sm ghost" data-act="rmPerson" data-id="${esc(p.id)}">Remove</button></li>`).join('') || '<li class="mu">No one yet. People are added when you assign them.</li>'}</ul>
     <form id="stP" class="kadd2"><input id="stPin" placeholder="Add a person" aria-label="Add a person"><button class="btn sm">Add</button></form><p class="mu sm">Removing someone here keeps them on items they’re assigned to.</p></div>
   <div class="dsec"><div class="dl">Backup</div><div class="mfoot"><button class="btn sm ghost" data-act="exportJSON">Export JSON</button><button class="btn sm ghost" data-act="csvAll">Export CSV</button><label class="btn sm ghost">Import JSON file<input type="file" id="stFile" accept="application/json,.json" hidden></label></div>
-    <textarea id="stImp" rows="3" placeholder="…or paste a JSON backup here" aria-label="Import JSON"></textarea><div class="mfoot"><button class="btn sm ghost" data-act="importJSON">Import pasted JSON</button><span class="mu sm">${I.size} items · ${S.mode === 'db' ? 'saved and shared with everyone who can edit this artifact' : 'saved in this browser'}</span></div></div>
+    <textarea id="stImp" rows="3" placeholder="…or paste a JSON backup here" aria-label="Import JSON"></textarea><div class="mfoot"><button class="btn sm ghost" data-act="importJSON">Import pasted JSON</button><span class="mu sm">${I.size} items · ${S.mode === 'sb' ? 'saved to Supabase and shared with your team' : S.mode === 'db' ? 'saved and shared with everyone who can edit this artifact' : 'saved in this browser'}</span></div></div>
   <div class="mfoot"><span class="sp"></span><button class="btn pri" data-act="closeModal">Done</button></div>`);
 }
 

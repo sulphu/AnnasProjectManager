@@ -1,5 +1,6 @@
 // In-memory data, UI state and the item model.
-import { uid, clone, LS, ds, T0, TYPES, STS, PRI } from './util.js';
+import { uid, clone, LS, ds, T0, addD, fd, TYPES, STS, PRI } from './util.js';
+import { normRepeat, nextOf } from './repeat.js';
 
 // One Map per stored collection. Items are normalised on the way in.
 export const C = { items: new Map(), people: new Map(), boards: new Map(), filters: new Map() };
@@ -52,6 +53,8 @@ export function norm(o) {
     created: +o.created || 0,
     updated: +o.updated || 0,
     doneAt: o.doneAt || '',
+    repeat: normRepeat(o.repeat),
+    repeatedTo: String(o.repeatedTo || ''), // set once the next repeat has been made
   };
 }
 
@@ -99,12 +102,45 @@ export function allTags(list = [...I.values()]) { const m = new Map(); for (cons
 // Every write goes through put/del: update memory now, persist, re-render.
 export function put(coll, o) {
   o = clone(o);
-  if (coll === 'items') { o.updated = Date.now(); o = norm(o); }
+  let next = null, ended = false;
+  if (coll === 'items') {
+    o.updated = Date.now(); o = norm(o);
+    // Ticking a repeating item done makes the next one. Only the person who ticked it does this,
+    // so other people's open copies don't make it twice.
+    const prev = C.items.get(o.id);
+    if (o.repeat && !o.repeatedTo && o.status === 'done' && prev && prev.status !== 'done') {
+      next = nextOf(o, M.today);
+      if (next) o.repeatedTo = next.id = uid(); else ended = true;
+    }
+  }
   C[coll].set(o.id, o);
   const { id, ...d } = o;
   hooks.persist(coll + '/' + id, d);
   S.own = true;
   hooks.sched();
+  if (next) spawnNext(o, next);
+  if (ended) setTimeout(() => hooks.toast(`That was the last one: “${o.title}” repeated until ${fd(o.repeat.until)}`), 0);
+}
+
+// Copy a finished repeating item (and its sub-items) forward, reset to "To do".
+function spawnNext(src, nx) {
+  const all = [src, ...desc(src.id)], map = new Map(all.map(x => [x.id, x === src ? nx.id : uid()]));
+  const move = s => (s && nx.dated ? addD(s, nx.delta) : s), ts = Date.now();
+  let k = nextKey();
+  const key = 'FL-' + k;
+  all.forEach((x, i) => {
+    const o = clone(x);
+    Object.assign(o, {
+      id: map.get(x.id), key: 'FL-' + k++, parent: x === src ? x.parent : map.get(x.parent),
+      status: 'todo', progress: 0, doneAt: '', comments: [], repeatedTo: '', created: ts + i,
+      start: move(x.start), due: move(x.due), blockedBy: x.blockedBy.map(b => map.get(b)).filter(Boolean),
+    });
+    if (x === src) { o.order = x.order + 1; o.repeat = { ...x.repeat, day: nx.day }; if (!nx.dated) o.due = nx.anchor; }
+    put('items', o);
+  });
+  // Undo after ticking it done also removes the new copies.
+  if (M.undo && M.undo.some(u => u.id === src.id)) M.undo.push(...[...map.values()].map(id => ({ id, _gone: true })));
+  setTimeout(() => hooks.toast(`Next one made: ${key}, due ${fd(nx.dated ? move(src.due || src.start) : nx.anchor)}`, true), 0);
 }
 export function del(coll, id) { C[coll].delete(id); hooks.persist(coll + '/' + id, null); S.own = true; hooks.sched(); }
 export const save = o => put('items', o);

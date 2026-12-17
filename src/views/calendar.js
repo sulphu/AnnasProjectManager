@@ -1,8 +1,12 @@
 import { esc, ds, pd, addD, MONL, IC } from '../util.js';
 import { M, isOver, crumb } from '../state.js';
 import { vis, byDue } from '../query.js';
+import { repH } from '../ui.js';
+import { upcoming, describeRepeat } from '../repeat.js';
 
-export const cchip = (it, from) => `<div class="cc t-${it.type} ${isOver(it) ? 'od' : ''} ${it.status === 'done' ? 'isdone' : ''}" data-card="${it.id}" data-from="${from}" data-open="${it.id}" tabindex="0" title="${esc(it.title)}${it.parent ? ' · ' + esc(crumb(it)) : ''}"><span>${esc(it.title)}</span></div>`;
+export const cchip = (it, from) => `<div class="cc t-${it.type} ${isOver(it) ? 'od' : ''} ${it.status === 'done' ? 'isdone' : ''}" data-card="${it.id}" data-from="${from}" data-open="${it.id}" tabindex="0" title="${esc(it.title)}${it.parent ? ' · ' + esc(crumb(it)) : ''}"><span>${esc(it.title)}</span>${repH(it)}</div>`;
+// A future repeat: shown faintly, opens the current one.
+const gchip = it => `<div class="cc ghost t-${it.type}" data-open="${it.id}" tabindex="0" title="${esc(it.title)} · ${esc(describeRepeat(it.repeat))}"><span>${esc(it.title)}</span><span class="rep">↻</span></div>`;
 
 // Items on a given day: by due date, or across start..due in "ranges" mode.
 export function itemsOnDay(p, d) {
@@ -17,12 +21,14 @@ export function vCal(p) {
     if (p.calMode === 'span' && it.start && it.due && it.due > it.start) { let d = it.start, n = 0; while (d <= it.due && n++ < 400) { push(d, it); d = addD(d, 1); } }
     else { const d = it.due || it.start; if (d) push(d, it); }
   }
+  const g0 = ds(st), gh = new Map();
+  for (const it of items) for (const d of upcoming(it, g0, addD(g0, 41))) { if (!gh.has(d)) gh.set(d, []); gh.get(d).push(it); }
   let cells = '';
   for (let i = 0; i < 42; i++) {
     const d = new Date(st); d.setDate(st.getDate() + i);
     if (i === 35 && d.getMonth() !== f.getMonth()) break;
     const s = ds(d), l = (by.get(s) || []).sort(byDue);
-    cells += `<div class="cd ${d.getMonth() !== f.getMonth() ? 'out' : ''} ${s === M.today ? 'td' : ''}" data-drop="${s}" data-kind="day"><div class="cdh"><span class="dn">${d.getDate()}</span><span class="cnt">${l.length ? l.length : ''}</span><button class="ib xs plus" data-act="addOn" data-d="${s}" aria-label="Add item on ${d.getDate()} ${MONL[d.getMonth()]}">${IC.plus}</button></div>${l.slice(0, 4).map(it => cchip(it, 'cal')).join('')}${l.length > 4 ? `<button class="more" data-act="more" data-d="${s}">+${l.length - 4} more</button>` : ''}</div>`;
+    cells += `<div class="cd ${d.getMonth() !== f.getMonth() ? 'out' : ''} ${s === M.today ? 'td' : ''}" data-drop="${s}" data-kind="day"><div class="cdh"><span class="dn">${d.getDate()}</span><span class="cnt">${l.length ? l.length : ''}</span><button class="ib xs plus" data-act="addOn" data-d="${s}" aria-label="Add item on ${d.getDate()} ${MONL[d.getMonth()]}">${IC.plus}</button></div>${l.slice(0, 4).map(it => cchip(it, 'cal')).join('')}${(gh.get(s) || []).slice(0, Math.max(0, 4 - l.length)).map(gchip).join('')}${l.length > 4 ? `<button class="more" data-act="more" data-d="${s}">+${l.length - 4} more</button>` : ''}</div>`;
   }
   const uns = items.filter(i => !i.start && !i.due && i.status !== 'done');
   return {

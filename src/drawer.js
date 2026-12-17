@@ -1,15 +1,16 @@
 // The details drawer: edit every field of one item.
-import { $, esc, fdt, clone, LEVEL, TYPES, TN, CHILD, STS, SN, PRI, PN, IC, LS } from './util.js';
+import { $, esc, fd, fdt, clone, LEVEL, TYPES, TN, CHILD, STS, SN, PRI, PN, IC, LS } from './util.js';
 import { I, M, ui, kids, desc, prog, crumb, hasTag, setStatus, ensurePerson, save, newItem, saveCol, lineageTags, mergeTags } from './state.js';
 import { allFlat, byDue, parseQuick } from './query.js';
 import { av, tyb, blkH, rowLi } from './ui.js';
 import { canEdit } from './store.js';
+import { PRESETS, RUNITS, presetOf, nextOf } from './repeat.js';
 
 export function parentOpts(type, sel, excl) {
   const bad = excl ? new Set([excl, ...desc(excl).map(d => d.id)]) : new Set();
   return '<option value="">None (top level)</option>' + allFlat()
     .filter(({ it }) => LEVEL[it.type] < LEVEL[type] && !bad.has(it.id))
-    .map(({ it, d }) => `<option value="${it.id}" ${it.id === sel ? 'selected' : ''}>${'\u2003'.repeat(d)}${esc(it.title)} · ${TN[it.type]}</option>`).join('');
+    .map(({ it, d }) => `<option value="${it.id}" ${it.id === sel ? 'selected' : ''}>${' '.repeat(d)}${esc(it.title)} · ${TN[it.type]}</option>`).join('');
 }
 
 export const curItem = () => I.get(ui.open);
@@ -47,6 +48,7 @@ export function renderDrawer(keepFocus) {
     <label>Due<input type="date" id="dDue" value="${it.due}"></label>
   </div>
   <div class="dprog"><label for="dProg">Progress</label><input type="range" id="dProg" min="0" max="100" step="5" value="${p}" ${it.auto && k.length ? 'disabled' : ''}><output id="dProgO">${p}%</output>${k.length ? `<label class="inl"><input type="checkbox" id="dAuto" ${it.auto ? 'checked' : ''}> Average of sub-items</label>` : ''}</div>
+  ${repeatSec(it, k.length)}
   <div class="dsec"><div class="dl">People</div><div class="chips">${it.who.map(n => `<span class="chipx">${av(n)}${esc(n)}<button data-act="rmWho" data-v="${esc(n)}" aria-label="Remove ${esc(n)}">×</button></span>`).join('')}<input id="dWho" list="plist" placeholder="Add person" aria-label="Add person" autocomplete="off"></div></div>
   <div class="dsec"><div class="dl">Tags</div><div class="chips">${it.tags.map(t => `<span class="chipx">#${esc(t)}<button data-act="rmTag" data-v="${esc(t)}" aria-label="Remove tag ${esc(t)}">×</button></span>`).join('')}<input id="dTag" list="tlist" placeholder="#tag (spaces allowed)" aria-label="Add tag" autocomplete="off"></div>
     ${fromParent.length ? `<div class="inh"><span class="mu sm">From parent:</span>${fromParent.map(t => `<button class="tag add" data-act="addTag" data-v="${esc(t)}" title="Add #${esc(t)} to this item">+ #${esc(t)}</button>`).join('')}<button class="btn sm ghost" data-act="addAllTags">Add all</button></div>` : ''}
@@ -62,6 +64,19 @@ export function renderDrawer(keepFocus) {
   if (fid) document.getElementById(fid)?.focus();
 }
 
+function repeatSec(it, nKids) {
+  if (it.repeatedTo) {
+    const n = I.get(it.repeatedTo);
+    return `<div class="dsec"><div class="dl">Repeat</div><p class="mu sm">The next one in this series is ${n ? `<button class="lnk" data-open="${n.id}">${esc(n.key)} ${esc(n.title)}${n.due ? ', due ' + fd(n.due) : ''}</button>` : 'deleted'}.</p></div>`;
+  }
+  const r = it.repeat, pick = M.repCustom === it.id ? 'custom' : presetOf(r), nx = r ? nextOf(it, M.today) : null;
+  const opts = [['none', 'Doesn’t repeat'], ...Object.entries(PRESETS), ['custom', 'Custom…']].map(([v, n]) => `<option value="${v}" ${v === pick ? 'selected' : ''}>${n}</option>`).join('');
+  return `<div class="dsec"><label class="dl" for="dRep">Repeat</label><div class="drep"><select id="dRep">${opts}</select>
+    ${r && pick === 'custom' ? `<span class="mu sm">every</span><input type="number" id="dRepN" min="1" max="999" value="${r.n}" aria-label="Repeat every"><select id="dRepU" aria-label="Repeat unit">${Object.entries(RUNITS).map(([u, w]) => `<option value="${u}" ${u === r.unit ? 'selected' : ''}>${w[r.n === 1 ? 0 : 1]}</option>`).join('')}</select>` : ''}
+    ${r ? `<label class="inl sm">Until <input type="date" id="dRepUntil" value="${r.until}" aria-label="Repeat until"></label><label class="inl sm"><input type="checkbox" id="dRepDone" ${r.fromDone ? 'checked' : ''}> Count from when it’s done</label>` : ''}</div>
+    ${r ? `<p class="mu sm">${nx ? `When you tick this done, the next one${nKids ? ` (with its ${nKids} sub-item${nKids > 1 ? 's' : ''})` : ''} is made, due ${fd(nx.anchor)}.` : 'This is the last one in the series.'}</p>` : ''}</div>`;
+}
+
 function addChip(t) {
   const it = curItem();
   if (!it) return;
@@ -75,7 +90,7 @@ function addChip(t) {
   renderDrawer(true);
 }
 
-const FIELDS = ['dTitle', 'dType', 'dStatus', 'dPri', 'dParent', 'dStart', 'dDue', 'dProg', 'dAuto', 'dNotes', 'dBlk'];
+const FIELDS = ['dTitle', 'dType', 'dStatus', 'dPri', 'dParent', 'dStart', 'dDue', 'dProg', 'dAuto', 'dNotes', 'dBlk', 'dRep', 'dRepN', 'dRepU', 'dRepUntil', 'dRepDone'];
 
 export function initDrawer() {
   const dr = $('#drawer');
@@ -93,8 +108,20 @@ export function initDrawer() {
     else if (id === 'dStatus') setStatus(o, t.value);
     else if (id === 'dPri') o.priority = t.value;
     else if (id === 'dParent') { o.parent = t.value || null; o.order = Date.now(); }
-    else if (id === 'dStart') { o.start = t.value; if (o.due && o.start && o.start > o.due) o.due = o.start; rerender = false; }
-    else if (id === 'dDue') { o.due = t.value; if (o.start && o.due && o.due < o.start) o.start = o.due; rerender = false; }
+    else if (id === 'dStart') { o.start = t.value; if (o.due && o.start && o.start > o.due) o.due = o.start; rerender = !!o.repeat; if (o.repeat) o.repeat.day = 0; }
+    else if (id === 'dDue') { o.due = t.value; if (o.start && o.due && o.due < o.start) o.start = o.due; rerender = !!o.repeat; if (o.repeat) o.repeat.day = 0; }
+    else if (id === 'dRep') {
+      M.repCustom = t.value === 'custom' ? it.id : null;
+      if (t.value === 'none') o.repeat = null;
+      else {
+        const [n, unit] = t.value === 'custom' ? [o.repeat?.n || 1, o.repeat?.unit || 'w'] : [+t.value.slice(1), t.value[0]];
+        o.repeat = { ...(o.repeat || {}), n, unit, day: 0 };
+        if (!o.due && !o.start) o.due = M.today; // a repeat needs a date to count from
+      }
+    }
+    else if (id === 'dRepN' || id === 'dRepU') { if (o.repeat) { if (id === 'dRepN') o.repeat.n = Math.max(1, +t.value || 1); else o.repeat.unit = t.value; o.repeat.day = 0; M.repCustom = it.id; } }
+    else if (id === 'dRepUntil') { if (o.repeat) o.repeat.until = t.value; }
+    else if (id === 'dRepDone') { if (o.repeat) o.repeat.fromDone = t.checked; }
     else if (id === 'dProg') { o.progress = +t.value; if (o.progress === 100 && o.status !== 'done') setStatus(o, 'done'); else if (o.progress < 100 && o.status === 'done') o.status = 'doing'; }
     else if (id === 'dAuto') o.auto = t.checked;
     else if (id === 'dBlk') { if (t.value && !o.blockedBy.includes(t.value)) o.blockedBy.push(t.value); }

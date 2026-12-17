@@ -70,6 +70,8 @@ export function canEdit() {
   return true;
 }
 
+import { PRESETS, RUNITS, presetOf, nextOf } from './repeat.js';
+
 function markReady() { if (!S.ready && S.loaded.items) { S.ready = true; clearTimeout(S.timer); if (!S.ro) banner(''); } }
 
 /* ---------- Supabase ---------- */
@@ -180,6 +182,7 @@ export async function initStore() {
       S.loaded[coll] = true;
       markReady();
       if (coll === 'items') banner('Your saved items couldn’t be loaded. Reload to try again.');
+      hooks.sched();
     });
   }
 }

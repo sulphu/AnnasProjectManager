@@ -1,7 +1,7 @@
 // The filter language used by the filter bar, board columns and quick add.
 //   #tag  #"tag with spaces"  #a|#b  -#tag  @person  @none
 //   due<24/12/2026  start>=+7d  due:none  status:doing  type:task  p:high
-//   is:overdue|open|done|blocked|unscheduled|unassigned  progress<50  in:"Project"
+//   is:overdue|open|done|blocked|unscheduled|unassigned|repeating  progress<50  in:"Project"
 import { pad, ds, T0, addD, SN, TN, PN, STS, PRI } from './util.js';
 import { I, M, ui, prog, isOver, isBlocked, ancestors, kids } from './state.js';
 
@@ -69,7 +69,7 @@ export function compile(q) {
       case 'type': f = it => vals.some(v => it.type === v || it.type.startsWith(v) || TN[it.type].toLowerCase() === v); break;
       case 'priority': case 'p': f = it => vals.some(v => it.priority === v || PN[it.priority].toLowerCase().startsWith(v)); break;
       case 'progress': { const n = +t.v; if (isNaN(n)) break; f = it => cmpOp(prog(it), t.op === ':' ? '=' : t.op, n); break; }
-      case 'is': f = it => vals.every(v => (v === 'overdue' ? isOver(it) : v === 'open' ? it.status !== 'done' : v === 'done' ? it.status === 'done' : v === 'blocked' ? isBlocked(it) : v === 'unscheduled' ? !it.start && !it.due : v === 'unassigned' ? !it.who.length : true)); break;
+      case 'is': f = it => vals.every(v => (v === 'overdue' ? isOver(it) : v === 'open' ? it.status !== 'done' : v === 'done' ? it.status === 'done' : v === 'blocked' ? isBlocked(it) : v === 'unscheduled' ? !it.start && !it.due : v === 'unassigned' ? !it.who.length : v === 'repeating' || v === 'recurring' ? !!it.repeat && !it.repeatedTo : true)); break;
       case 'in': case 'under': f = it => [it, ...ancestors(it)].some(a => vals.some(v => a.title.toLowerCase().includes(v))); break;
       case 'before': case 'after': case 'on': case 'by': {
         const d = parseDate(t.v), op = DATE_WORD[t.k];
@@ -86,11 +86,29 @@ export function compile(q) {
   return it => tests.every(f => f(it));
 }
 
-// "Book flights #EPACC @Vicky due:20/12 !high" -> fields for a new item.
+// "every week", "every 2 months", "every other week", "every monday", "repeat:monthly", plus "until 31/3".
+const RUNIT = { day: 'd', week: 'w', month: 'm', year: 'y' };
+const RWORD = { daily: [1, 'd'], weekly: [1, 'w'], fortnightly: [2, 'w'], biweekly: [2, 'w'], monthly: [1, 'm'], quarterly: [3, 'm'], yearly: [1, 'y'], annually: [1, 'y'] };
+const WD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+export function parseRepeat(v) {
+  let repeat = null, due = '';
+  v = String(v || '').replace(/\bevery\s+(?:(other)\s+|(\d+)\s+)?(day|week|month|year)s?\b/i, (m, o, n, u) => { repeat = { n: o ? 2 : +n || 1, unit: RUNIT[u.toLowerCase()] }; return ' '; });
+  if (!repeat) v = v.replace(/\bevery\s+(mon|tue|wed|thu|fri|sat|sun)[a-z]*/i, (m, d) => { const t = T0(); due = addD(ds(t), (WD.indexOf(d.toLowerCase()) - t.getDay() + 7) % 7); repeat = { n: 1, unit: 'w' }; return ' '; });
+  if (!repeat) v = v.replace(/(^|\s)repeat:(\d*)([a-z]+)/i, (m, sp, n, w) => {
+    w = w.toLowerCase();
+    const u = RUNIT[w.replace(/s$/, '')] || (/^[dwmy]$/.test(w) ? w : '');
+    repeat = RWORD[w] ? { n: RWORD[w][0], unit: RWORD[w][1] } : u ? { n: +n || 1, unit: u } : null;
+    return repeat ? sp : m;
+  });
+  if (repeat) v = v.replace(/\buntil\s+(\S+)/i, (m, d) => { const x = parseDate(d); if (!x) return m; repeat.until = x; return ' '; });
+  return { repeat, due, rest: v.replace(/\s+/g, ' ').trim() };
+}
+
+// "Book flights #EPACC @Vicky due:20/12 !high every week" -> fields for a new item.
 export function parseQuick(v) {
-  const o = { title: '', tags: [], who: [], due: '', start: '', priority: 'med', status: 'todo' };
-  const words = [];
-  for (const t of tokenize(friendlyDates(v))) {
+  const o = { title: '', tags: [], who: [], due: '', start: '', priority: 'med', status: 'todo', repeat: null };
+  const words = [], r = parseRepeat(v);
+  for (const t of tokenize(friendlyDates(r.rest))) {
     const pri = t.k === 'text' && /^!/.test(t.v) && PRI.find(p => p.startsWith(t.v.slice(1).toLowerCase()));
     if (t.k === 'tag' && !t.neg) { if (t.v && !o.tags.includes(t.v)) o.tags.push(t.v); }
     else if (t.k === 'who' && !t.neg) { if (t.v) o.who.push(t.v); }
@@ -101,6 +119,7 @@ export function parseQuick(v) {
     else words.push(t.k === 'text' ? t.raw || t.v : (t.neg ? '-' : '') + (t.k === 'tag' ? '#' : t.k === 'who' ? '@' : t.k + t.op) + t.v);
   }
   o.title = words.join(' ').trim();
+  if (r.repeat) { o.repeat = r.repeat; if (r.due && !o.due) o.due = r.due; }
   return o;
 }
 

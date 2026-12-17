@@ -2,6 +2,7 @@
 import { $, esc, fd, SN, PN, TN, IC } from './util.js';
 import { M, S, ui, hooks, isOver, isBlocked, crumb } from './state.js';
 import { qtag } from './query.js';
+import { describeRepeat } from './repeat.js';
 
 export const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 export const ini = n => n.trim().split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
@@ -13,9 +14,11 @@ export const prc = p => (p === 'high' || p === 'urgent' ? `<span class="pr pr-${
 export const dueH = it => (it.due ? `<span class="due ${isOver(it) ? 'od' : ''}">${isOver(it) ? 'Overdue · ' : ''}${fd(it.due)}</span>` : '');
 export const pbar = p => `<span class="pb"><i style="width:${p}%"></i></span>`;
 export const tyb = t => `<span class="ty">${TN[t]}</span>`;
-export const blkH = it => (isBlocked(it) ? '<span class="pr pr-urgent">Blocked</span>' : '');
+export const repH = it => (it.repeat && !it.repeatedTo ? `<span class="rep" title="${esc(describeRepeat(it.repeat))}" aria-label="Repeats: ${esc(describeRepeat(it.repeat))}">↻</span>` : '');
+// Status badges shown beside a title: blocked, and the repeat mark.
+export const blkH = it => (isBlocked(it) ? '<span class="pr pr-urgent">Blocked</span>' : '') + repH(it);
 export const ckb = it => `<button class="ck ${it.status === 'done' ? 'on' : ''}" data-done="${it.id}" aria-label="Mark ${esc(it.title)} ${it.status === 'done' ? 'not done' : 'done'}">${IC.check}</button>`;
-export const rowLi = it => `<li data-open="${it.id}" tabindex="0" class="${it.status === 'done' ? 'isdone' : ''}">${ckb(it)}<span class="rt"><span class="t1">${esc(it.title)}</span>${it.parent ? `<span class="t2">${esc(crumb(it))}</span>` : ''}</span>${avs(it.who)}${dueH(it)}</li>`;
+export const rowLi = it => `<li data-open="${it.id}" tabindex="0" class="${it.status === 'done' ? 'isdone' : ''}">${ckb(it)}<span class="rt"><span class="t1">${esc(it.title)}${repH(it)}</span>${it.parent ? `<span class="t2">${esc(crumb(it))}</span>` : ''}</span>${avs(it.who)}${dueH(it)}</li>`;
 export const emptyFilter = () => `<div class="empty"><p>Nothing matches this filter.</p><button class="btn" data-act="clearQ">Clear filter</button></div>`;
 export function emptyAll() {
   if (!S.ready) return '<div class="empty"><p>Loading your items…</p></div>';
