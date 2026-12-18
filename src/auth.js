@@ -1,28 +1,28 @@
 // Sign-in page and session handling for the Supabase back end.
 // Only used when .env.local has VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.
-import { createClient } from '@supabase/supabase-js';
 import { $, esc, LS } from './util.js';
 import { ui } from './state.js';
+import { sb } from './supabase.js';
+import { WS, DEFAULT_NAME, loadWorkspaces, createWorkspace, renderBrand, plannerName, suggestName } from './workspaces.js';
 
-const env = import.meta.env || {};
-export const sb = env.VITE_SUPABASE_URL && env.VITE_SUPABASE_PUBLISHABLE_KEY
-  ? createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY)
-  : null;
+export { sb };
 
 let current = null; // the signed-in user's id
 let recovering = false; // true while someone is setting a new password from a reset link
 const here = () => location.origin + location.pathname;
 
-function screen(html) {
+// The sign-in page shows the planner last opened in this browser; other screens a neutral name.
+function screen(html, name = DEFAULT_NAME) {
   let el = $('#login');
   if (!el) { el = document.createElement('div'); el.id = 'login'; document.body.appendChild(el); }
-  el.innerHTML = `<div class="lcard glass"><div class="brand"><span class="mark" aria-hidden="true"></span>Anna's project planner</div>${html}<p class="lmsg" id="lMsg" role="status"></p></div>`;
+  el.innerHTML = `<div class="lcard glass"><div class="brand"><span class="mark" aria-hidden="true"></span>${esc(name)}</div>${html}<p class="lmsg" id="lMsg" role="status"></p></div>`;
   el.hidden = false;
   setTimeout(() => el.querySelector('input')?.focus(), 0);
 }
 const hideScreen = () => { const el = $('#login'); if (el) el.hidden = true; };
 function msg(text, isErr) { const m = $('#lMsg'); if (m) { m.textContent = text; m.classList.toggle('err', !!isErr); } }
 function busy(on) { document.querySelectorAll('#login button').forEach(b => (b.disabled = on)); }
+function wireOut() { $('#lOut')?.addEventListener('click', () => sb.auth.signOut()); $('#lReload')?.addEventListener('click', () => location.reload()); }
 
 function showSignIn() {
   screen(`<h1>Sign in</h1>
@@ -32,7 +32,7 @@ function showSignIn() {
     <button class="btn pri" type="submit">Sign in</button>
   </form>
   <button class="btn ghost" type="button" id="lLink">Email me a sign-in link instead</button>
-  <button class="lnk2" type="button" id="lForgot">Forgot your password?</button>`);
+  <button class="lnk2" type="button" id="lForgot">Forgot your password?</button>`, plannerName());
   $('#lForm').addEventListener('submit', async e => {
     e.preventDefault();
     const email = $('#lEmail').value.trim(), password = $('#lPass').value;
@@ -46,8 +46,8 @@ function showSignIn() {
     const email = $('#lEmail').value.trim();
     if (!email) { msg('Enter your email first.', true); $('#lEmail').focus(); return; }
     busy(true); msg('Sending…');
-    // shouldCreateUser: false keeps it invite-only; people must already exist in Supabase.
-    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: here(), shouldCreateUser: false } });
+    // New addresses get an account, but they only see planners an owner has added them to.
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: here(), shouldCreateUser: true } });
     busy(false);
     msg(error ? error.message : `Check ${email} for a sign-in link. Open it in this browser.`, !!error);
   });
@@ -78,10 +78,32 @@ function showNewPassword() {
   });
 }
 
-function showNotOnTeam(email) {
-  screen(`<h1>Not on the team yet</h1><p>You’re signed in as <b>${esc(email)}</b>, but that email isn’t on this planner’s team list. Ask the owner to add it, then sign in again.</p>
-  <button class="btn" type="button" id="lOut">Sign out</button>`);
-  $('#lOut').addEventListener('click', () => sb.auth.signOut());
+// Signed in, but not in any planner yet.
+function showNoPlanner(email) {
+  if (WS.canCreate) {
+    screen(`<h1>Create your planner</h1><p>You’re signed in as <b>${esc(email)}</b>. Give your planner a name. You can change it later in Settings.</p>
+    <form id="lCreate" class="lform"><label class="fld">Planner name<input id="lName" value="${esc(suggestName(email))}" maxlength="80" required></label><button class="btn pri" type="submit">Create planner</button></form>
+    <button class="btn ghost" type="button" id="lOut">Sign out</button>`);
+    $('#lCreate').addEventListener('submit', async e => {
+      e.preventDefault();
+      busy(true); msg('Creating…');
+      try { await createWorkspace($('#lName').value); } catch (err) { busy(false); msg(err.message, true); }
+    });
+  } else {
+    screen(`<h1>No planner yet</h1><p>You’re signed in as <b>${esc(email)}</b>, but no planner has been shared with that email address. Ask a planner’s owner to add you under <b>Members and access</b>, then reload this page.</p>
+    <button class="btn" type="button" id="lReload">Reload</button><button class="btn ghost" type="button" id="lOut">Sign out</button>`);
+  }
+  wireOut();
+}
+
+function showProblem(e) {
+  const t = (e && (e.code || '') + ' ' + (e.message || '')) || '';
+  const oldDb = /workspace|schema cache|does not exist|42P01|PGRST20/i.test(t);
+  screen(`<h1>Can’t open your planners</h1><p>${oldDb
+    ? 'The database hasn’t been set up for multiple planners yet. Run the new <b>supabase/schema.sql</b> in Supabase’s SQL Editor, then reload.'
+    : esc('Something went wrong: ' + ((e && e.message) || 'check your connection') + '.')}</p>
+  <button class="btn" type="button" id="lReload">Reload</button><button class="btn ghost" type="button" id="lOut">Sign out</button>`);
+  wireOut();
 }
 
 function addSignOutButton(email) {
@@ -97,7 +119,7 @@ function addSignOutButton(email) {
   b.title = 'Signed in as ' + email;
 }
 
-// Calls onIn(session) once signed in (and on the team), onOut() after signing out.
+// Calls onIn(session) once signed in with a planner open, onOut() after signing out.
 export function watchAuth(onIn, onOut) {
   sb.auth.onAuthStateChange((event, session) => {
     // Supabase advises not to await its own calls inside this callback, so defer the work.
@@ -105,17 +127,21 @@ export function watchAuth(onIn, onOut) {
       if (event === 'PASSWORD_RECOVERY') { recovering = true; showNewPassword(); return; }
       if (session && session.user.id !== current) {
         const email = session.user.email || '';
-        const { data, error } = await sb.from('team_members').select('email').limit(1);
-        if (error || !data.length) { current = null; showNotOnTeam(email); return; }
+        let open;
+        try { open = await loadWorkspaces(email); } catch (e) { current = null; showProblem(e); return; }
+        if (!open) { current = null; showNoPlanner(email); return; }
         current = session.user.id;
         if (!ui.me) { ui.me = email.split('@')[0].replace(/^./, c => c.toUpperCase()); LS.set('fl-me', ui.me); }
         addSignOutButton(email);
+        renderBrand();
         if (!recovering) hideScreen();
         onIn(session);
       } else if (!session) {
         const was = current;
         current = null;
         $('#signOut')?.remove();
+        WS.id = null; WS.role = null; WS.list = [];
+        renderBrand();
         showSignIn();
         if (was) onOut();
       }
