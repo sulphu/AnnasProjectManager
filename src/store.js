@@ -1,12 +1,13 @@
 // Persistence. Three back ends, chosen automatically:
 //  - Supabase: when .env.local has VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.
-//    Shared by everyone on the team list, with a sign-in page and live updates.
+//    A sign-in page, separate planners (workspaces) with their own members, and live updates.
 //  - Claude artifact: inside an artifact that declares the `db` capability.
 //  - Anywhere else: this browser's localStorage.
 import { $, esc, LS } from './util.js';
 import { C, S, hooks, norm } from './state.js';
 import { toast } from './ui.js';
 import { sb, watchAuth } from './auth.js';
+import { WS } from './workspaces.js';
 
 const COLLS = ['items', 'people', 'boards', 'filters'];
 const LOCAL_KEY = 'fl-data';
@@ -39,8 +40,8 @@ async function runWrite(path, d) {
     if (S.mode === 'sb') {
       const i = path.indexOf('/'), coll = path.slice(0, i), id = path.slice(i + 1);
       const { error } = d === null
-        ? await sb.from('records').delete().eq('coll', coll).eq('id', id)
-        : await sb.from('records').upsert({ coll, id, data: d });
+        ? await sb.from('records').delete().eq('workspace_id', WS.id).eq('coll', coll).eq('id', id)
+        : await sb.from('records').upsert({ workspace_id: WS.id, coll, id, data: d });
       if (error) sbErr(error);
     } else {
       const r = S.db.doc(path);
@@ -59,18 +60,16 @@ function dbErr(e) {
   else toast('Couldn’t save that change. Check your connection.');
 }
 function sbErr(e) {
-  if (e && (e.code === '42501' || e.status === 401 || e.status === 403)) { S.ro = true; banner('Your changes aren’t being saved: your account isn’t allowed to edit. Ask the owner to check the team list.'); }
+  if (e && (e.code === '42501' || e.status === 401 || e.status === 403)) { S.ro = true; banner('Your changes aren’t being saved: you can only view this planner. Ask one of its owners for edit access.'); }
   else toast('Couldn’t save that change. Check your connection.');
 }
 hooks.persist = persist;
 
 export function canEdit() {
   if (!S.ready) { toast('Still loading your items…'); return false; }
-  if (S.ro) { toast('This tracker is view-only for you.'); return false; }
+  if (S.ro) { toast('This planner is view-only for you.'); return false; }
   return true;
 }
-
-import { PRESETS, RUNITS, presetOf, nextOf } from './repeat.js';
 
 function markReady() { if (!S.ready && S.loaded.items) { S.ready = true; clearTimeout(S.timer); if (!S.ro) banner(''); } }
 
@@ -78,7 +77,7 @@ function markReady() { if (!S.ready && S.loaded.items) { S.ready = true; clearTi
 async function sbLoad() {
   const rows = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from('records').select('coll,id,data').order('coll').order('id').range(from, from + 999);
+    const { data, error } = await sb.from('records').select('coll,id,data').eq('workspace_id', WS.id).order('coll').order('id').range(from, from + 999);
     if (error) throw error;
     rows.push(...data);
     if (data.length < 1000) break;
@@ -89,29 +88,33 @@ async function sbLoad() {
   for (const p in S.latest) { const i = p.indexOf('/'), c = p.slice(0, i), id = p.slice(i + 1); if (!C[c]) continue; if (S.latest[p] === null) C[c].delete(id); else setDoc(c, id, S.latest[p]); }
 }
 function sbSubscribe() {
-  S.chan = sb.channel('records-live')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, p => {
-      const row = p.eventType === 'DELETE' ? p.old : p.new;
-      if (!row || !C[row.coll]) return;
-      if ((row.coll + '/' + row.id) in S.latest) return; // a newer local change is on its way
-      if (p.eventType === 'DELETE') C[row.coll].delete(row.id); else setDoc(row.coll, row.id, row.data || {});
-      hooks.sched();
-    })
+  const onChange = p => {
+    const row = p.eventType === 'DELETE' ? p.old : p.new;
+    if (!row || row.workspace_id !== WS.id || !C[row.coll]) return; // another planner
+    if ((row.coll + '/' + row.id) in S.latest) return; // a newer local change is on its way
+    if (p.eventType === 'DELETE') C[row.coll].delete(row.id); else setDoc(row.coll, row.id, row.data || {});
+    hooks.sched();
+  };
+  // Supabase can't filter deletes by planner, so they arrive separately and are checked above.
+  S.chan = sb.channel('records-' + WS.id)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'records', filter: 'workspace_id=eq.' + WS.id }, onChange)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'records', filter: 'workspace_id=eq.' + WS.id }, onChange)
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'records' }, onChange)
     .subscribe(status => { if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') banner('Live updates paused. Reload to see other people’s latest changes.'); });
 }
 // After the first sign-in, offer to move anything saved in this browser up to Supabase.
 function offerLocalUpload() {
   const d = LS.get(LOCAL_KEY, {});
   const n = (d.items || []).length;
-  if (C.items.size || !n || LS.get('fl-uploaded', false)) return;
+  if (S.ro || C.items.size || !n || LS.get('fl-uploaded', false)) return;
   const b = $('#banner');
-  b.innerHTML = `${esc(`This browser has ${n} item${n === 1 ? '' : 's'} saved from before you connected Supabase.`)} <button class="btn sm" id="upLocal">Upload them</button> <button class="btn sm ghost" id="upSkip">Not now</button>`;
+  b.innerHTML = `${esc(`This browser has ${n} item${n === 1 ? '' : 's'} saved from before you connected Supabase.`)} <button class="btn sm" id="upLocal">Upload them to this planner</button> <button class="btn sm ghost" id="upSkip">Not now</button>`;
   b.hidden = false;
   $('#upSkip').onclick = () => { LS.set('fl-uploaded', true); banner(''); };
   $('#upLocal').onclick = async () => {
     $('#upLocal').disabled = true;
     const rows = [];
-    for (const k of COLLS) for (const o of d[k] || []) if (o && o.id) { const { id, ...data } = o; rows.push({ coll: k, id: String(id), data }); }
+    for (const k of COLLS) for (const o of d[k] || []) if (o && o.id) { const { id, ...data } = o; rows.push({ workspace_id: WS.id, coll: k, id: String(id), data }); }
     for (let i = 0; i < rows.length; i += 500) {
       const { error } = await sb.from('records').upsert(rows.slice(i, i + 500));
       if (error) { banner('Upload failed: ' + error.message); return; }
@@ -127,12 +130,12 @@ function startSupabase() {
   S.mode = 'sb';
   clearTimeout(S.timer);
   watchAuth(async () => {
-    S.ro = false;
+    S.ro = WS.role === 'viewer';
     try {
       sbSubscribe();
       await sbLoad();
       S.ready = true;
-      banner('');
+      banner(S.ro ? 'You can view this planner but not change it. Ask one of its owners if you need to edit.' : '');
       hooks.sched();
       offerLocalUpload();
     } catch (e) {
@@ -182,7 +185,6 @@ export async function initStore() {
       S.loaded[coll] = true;
       markReady();
       if (coll === 'items') banner('Your saved items couldn’t be loaded. Reload to try again.');
-      hooks.sched();
     });
   }
 }
