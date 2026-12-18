@@ -100,7 +100,26 @@ function sbSubscribe() {
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'records', filter: 'workspace_id=eq.' + WS.id }, onChange)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'records', filter: 'workspace_id=eq.' + WS.id }, onChange)
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'records' }, onChange)
-    .subscribe(status => { if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') banner('Live updates paused. Reload to see other people’s latest changes.'); });
+    .subscribe(onLiveStatus);
+}
+// The live connection drops when the computer sleeps or the network changes, and Supabase reconnects
+// by itself. Only say so if it stays down for a while, and catch up on missed changes once it's back.
+const idleBanner = () => banner(S.ro ? 'You can view this planner but not change it. Ask one of its owners if you need to edit.' : '');
+let liveLost = false, liveTimer = 0;
+function onLiveStatus(status, err) {
+  if (status === 'SUBSCRIBED') {
+    clearTimeout(liveTimer);
+    if (!liveLost) return;
+    liveLost = false;
+    idleBanner();
+    sbLoad().then(() => hooks.sched()).catch(() => {});
+  } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+    if (status !== 'CLOSED') console.warn('Live updates interrupted:', status, (err && err.message) || '');
+    if (status === 'CLOSED' && !S.chan) return; // closed on purpose (sign-out)
+    liveLost = true;
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => { if (liveLost) banner('Reconnecting live updates… Your changes are still being saved.'); }, 8000);
+  }
 }
 // After the first sign-in, offer to move anything saved in this browser up to Supabase.
 function offerLocalUpload() {
@@ -135,14 +154,14 @@ function startSupabase() {
       sbSubscribe();
       await sbLoad();
       S.ready = true;
-      banner(S.ro ? 'You can view this planner but not change it. Ask one of its owners if you need to edit.' : '');
+      idleBanner();
       hooks.sched();
       offerLocalUpload();
     } catch (e) {
       banner('Couldn’t load your items: ' + (e.message || 'check your connection') + '. Reload to try again.');
     }
   }, () => {
-    if (S.chan) { sb.removeChannel(S.chan); S.chan = null; }
+    if (S.chan) { const ch = S.chan; S.chan = null; sb.removeChannel(ch); }
     for (const k of COLLS) C[k].clear();
     S.ready = false;
     S.latest = {}; S.next = {}; S.busy = {};

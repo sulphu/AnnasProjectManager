@@ -1,153 +1,154 @@
-// Sign-in page and session handling for the Supabase back end.
-// Only used when .env.local has VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.
-import { $, esc, LS } from './util.js';
-import { ui } from './state.js';
-import { sb } from './supabase.js';
-import { WS, DEFAULT_NAME, loadWorkspaces, createWorkspace, renderBrand, plannerName, suggestName } from './workspaces.js';
-import { startNotifications, stopNotifications } from './notify.js';
+/* Sign-in page (Supabase back end). */
+#login { position: fixed; inset: 0; z-index: 500; display: grid; place-items: center; padding: 16px; background: linear-gradient(180deg, var(--bg2), var(--bg)); }
+.lcard { width: min(400px, 100%); padding: 28px; display: grid; gap: 14px; background: var(--glass-solid); }
+.lcard h1 { font-size: 24px; }
+.lcard p { color: var(--mu); }
+.lform { display: grid; gap: 12px; }
+.lcard .btn { width: 100%; }
+.lnk2 { all: unset; cursor: pointer; font-size: 13px; color: var(--mu); justify-self: start; }
+.lnk2:hover { color: var(--ink); }
+.lnk2:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.lmsg { font-size: 13px; color: var(--mu); min-height: 1.2em; }
+.lmsg.err { color: var(--bd); }
 
-export { sb };
+/* Planner switcher and members (Supabase). */
+#appName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsbtn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; border-radius: 8px; padding: 2px 6px; margin: -2px -6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsbtn:hover { background: var(--surface); }
+.wsbtn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.wsbtn .i { width: 16px; height: 16px; flex: none; opacity: .6; }
+.wsmenu { position: fixed; z-index: 400; width: min(300px, calc(100vw - 16px)); padding: 6px; display: grid; gap: 2px; background: var(--glass-solid); box-shadow: 0 12px 40px rgba(0, 0, 0, .14), 0 0 0 .5px var(--line); }
+.wsmenu .wsh { font-size: 12px; color: var(--mu); padding: 6px 10px 4px; }
+.wsmenu button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 14px; }
+.wsmenu button:hover, .wsmenu button:focus-visible { background: var(--surface); }
+.wsmenu button[aria-checked="true"] { font-weight: 600; }
+.wsmenu button[aria-checked="true"]::before { content: '✓'; color: var(--acc); }
+.wsmenu button[aria-checked="false"]::before { content: ''; width: .7em; }
+.wsmenu .wsn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsmenu .wsr { font-size: 12px; color: var(--mu); font-weight: 400; }
+.wsmenu hr { border: 0; border-top: .5px solid var(--line); margin: 4px 6px; }
+.wsl li { gap: 8px; }
+.wsl select { width: auto; }
+.wsinv { display: flex; gap: 8px; flex-wrap: wrap; }
+.wsinv input { flex: 1 1 200px; }
+.wsinv select { width: auto; }
+#stName { width: 100%; }
+.wsmb { justify-self: start; }
+.wslink { all: unset; cursor: pointer; color: var(--acc); text-decoration: underline; text-underline-offset: 2px; }
+.wslink:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
-let current = null; // the signed-in user's id
-let recovering = false; // true while someone is setting a new password from a reset link
-const here = () => location.origin + location.pathname;
+/* People and groups (Settings). */
+.ppl li { flex-wrap: wrap; }
+.ppl .pn { flex: 1 1 120px; min-width: 0; }
+.ppl .pmail { flex: 1 1 200px; width: auto; font-size: 13px; }
+.grp li { display: grid; gap: 6px; padding: 8px 0; border-bottom: .5px solid var(--line); }
+.grp .gh1 { display: flex; align-items: center; gap: 8px; }
+.grp select { width: auto; }
+#peopleSec { display: grid; gap: 14px; }
 
-// The sign-in page shows the planner last opened in this browser; other screens a neutral name.
-function screen(html, name = DEFAULT_NAME) {
-  let el = $('#login');
-  if (!el) { el = document.createElement('div'); el.id = 'login'; document.body.appendChild(el); }
-  el.innerHTML = `<div class="lcard glass"><div class="brand"><span class="mark" aria-hidden="true"></span>${esc(name)}</div>${html}<p class="lmsg" id="lMsg" role="status"></p></div>`;
-  el.hidden = false;
-  setTimeout(() => el.querySelector('input')?.focus(), 0);
+/* Notification bell (Supabase). */
+.bell { position: relative; }
+.nbadge { position: absolute; top: -3px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--bd); color: #fff; font-size: 10.5px; font-weight: 600; line-height: 16px; text-align: center; }
+.npanel { position: fixed; z-index: 400; width: min(380px, calc(100vw - 16px)); max-height: min(70vh, 560px); overflow: auto; padding: 8px; background: var(--glass-solid); box-shadow: 0 12px 40px rgba(0, 0, 0, .14), 0 0 0 .5px var(--line); }
+.nhead { display: flex; align-items: center; gap: 8px; padding: 4px 6px 8px; }
+.nlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.nrow { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 10px; width: 100%; padding: 8px; border-radius: 10px; font-size: 13.5px; line-height: 1.4; }
+.nrow:hover, .nrow:focus-visible { background: var(--fill2); }
+.nrow:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+.ndot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; }
+.nrow.new .ndot { background: var(--acc); }
+.nrow:not(.new) { color: var(--mu); }
+.ntext { min-width: 0; overflow-wrap: anywhere; }
+.nmeta { display: block; font-size: 12px; color: var(--mu); margin-top: 2px; }
+.nempty { padding: 8px 6px 12px; }
+
+/* Overview: collapsible sections and charts. */
+.ovsec { margin-bottom: 18px; }
+.ovsec > summary { list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 0 10px; user-select: none; -webkit-user-select: none; }
+.ovsec > summary::-webkit-details-marker { display: none; }
+.ovsec > summary::before { content: ''; flex: none; width: 7px; height: 7px; margin: 0 3px 4px 2px; border-right: 1.5px solid var(--mu); border-bottom: 1.5px solid var(--mu); transform: rotate(45deg); transition: transform .15s; }
+.ovsec:not([open]) > summary::before { transform: rotate(-45deg); margin-bottom: 0; }
+.ovsec > summary h3 { margin: 0; }
+.ovsec > summary:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 6px; }
+.ovsec:not([open]) > summary { padding-bottom: 2px; }
+.cols > .ovsec { margin-bottom: 0; }
+.ovsec .figs { margin-bottom: 0; }
+.charts {
+  --k1: light-dark(#257de0, #338ced); --k2: light-dark(#f47230, #e76624); --k3: light-dark(#00b894, #00a888); --k4: light-dark(#f2a600, #d28e05);
+  --k5: light-dark(#ee7fac, #e24d8b); --k6: light-dark(#008a17, #0aac23); --k7: light-dark(#6a4ce2, #9887ef); --k8: light-dark(#ec4647, #eb6263);
+  --st-todo: light-dark(#b8b8be, #5a5a62); --st-doing: var(--acc); --st-review: var(--wa); --st-done: var(--ok);
 }
-const hideScreen = () => { const el = $('#login'); if (el) el.hidden = true; };
-function msg(text, isErr) { const m = $('#lMsg'); if (m) { m.textContent = text; m.classList.toggle('err', !!isErr); } }
-function busy(on) { document.querySelectorAll('#login button').forEach(b => (b.disabled = on)); }
-function wireOut() { $('#lOut')?.addEventListener('click', () => sb.auth.signOut()); $('#lReload')?.addEventListener('click', () => location.reload()); }
-
-function showSignIn() {
-  screen(`<h1>Sign in</h1>
-  <form id="lForm" class="lform">
-    <label class="fld">Email<input id="lEmail" type="email" autocomplete="email" required></label>
-    <label class="fld">Password<input id="lPass" type="password" autocomplete="current-password"></label>
-    <button class="btn pri" type="submit">Sign in</button>
-  </form>
-  <button class="btn ghost" type="button" id="lLink">Email me a sign-in link instead</button>
-  <button class="lnk2" type="button" id="lForgot">Forgot your password?</button>`, plannerName());
-  $('#lForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    const email = $('#lEmail').value.trim(), password = $('#lPass').value;
-    if (!password) { msg('Enter your password, or use “Email me a sign-in link”.', true); return; }
-    busy(true); msg('Signing in…');
-    const { error } = await sb.auth.signInWithPassword({ email, password });
-    busy(false);
-    if (error) msg(error.message, true);
-  });
-  $('#lLink').addEventListener('click', async () => {
-    const email = $('#lEmail').value.trim();
-    if (!email) { msg('Enter your email first.', true); $('#lEmail').focus(); return; }
-    busy(true); msg('Sending…');
-    // New addresses get an account, but they only see planners an owner has added them to.
-    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: here(), shouldCreateUser: true } });
-    busy(false);
-    msg(error ? error.message : `Check ${email} for a sign-in link. Open it in this browser.`, !!error);
-  });
-  $('#lForgot').addEventListener('click', async () => {
-    const email = $('#lEmail').value.trim();
-    if (!email) { msg('Enter your email first, then click “Forgot your password?”.', true); $('#lEmail').focus(); return; }
-    busy(true); msg('Sending…');
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: here() });
-    busy(false);
-    msg(error ? error.message : `If ${email} has an account, a reset link is on its way.`, !!error);
-  });
-}
-
-function showNewPassword() {
-  screen(`<h1>Choose a password</h1>
-  <form id="lNew" class="lform">
-    <label class="fld">New password<input id="lPass1" type="password" autocomplete="new-password" minlength="8" required></label>
-    <button class="btn pri" type="submit">Save password</button>
-  </form>`);
-  $('#lNew').addEventListener('submit', async e => {
-    e.preventDefault();
-    busy(true); msg('Saving…');
-    const { error } = await sb.auth.updateUser({ password: $('#lPass1').value });
-    busy(false);
-    if (error) { msg(error.message, true); return; }
-    recovering = false;
-    hideScreen();
-  });
-}
-
-// Signed in, but not in any planner yet.
-function showNoPlanner(email) {
-  if (WS.canCreate) {
-    screen(`<h1>Create your planner</h1><p>You’re signed in as <b>${esc(email)}</b>. Give your planner a name. You can change it later in Settings.</p>
-    <form id="lCreate" class="lform"><label class="fld">Planner name<input id="lName" value="${esc(suggestName(email))}" maxlength="80" required></label><button class="btn pri" type="submit">Create planner</button></form>
-    <button class="btn ghost" type="button" id="lOut">Sign out</button>`);
-    $('#lCreate').addEventListener('submit', async e => {
-      e.preventDefault();
-      busy(true); msg('Creating…');
-      try { await createWorkspace($('#lName').value); } catch (err) { busy(false); msg(err.message, true); }
-    });
-  } else {
-    screen(`<h1>No planner yet</h1><p>You’re signed in as <b>${esc(email)}</b>, but no planner has been shared with that email address. Ask a planner’s owner to add you under <b>Members and access</b>, then reload this page.</p>
-    <button class="btn" type="button" id="lReload">Reload</button><button class="btn ghost" type="button" id="lOut">Sign out</button>`);
-  }
-  wireOut();
-}
-
-function showProblem(e) {
-  const t = (e && (e.code || '') + ' ' + (e.message || '')) || '';
-  const oldDb = /workspace|schema cache|does not exist|42P01|PGRST20/i.test(t);
-  screen(`<h1>Can’t open your planners</h1><p>${oldDb
-    ? 'The database hasn’t been set up for multiple planners yet. Run the new <b>supabase/schema.sql</b> in Supabase’s SQL Editor, then reload.'
-    : esc('Something went wrong: ' + ((e && e.message) || 'check your connection') + '.')}</p>
-  <button class="btn" type="button" id="lReload">Reload</button><button class="btn ghost" type="button" id="lOut">Sign out</button>`);
-  wireOut();
-}
-
-function addSignOutButton(email) {
-  let b = $('#signOut');
-  if (!b) {
-    b = document.createElement('button');
-    b.id = 'signOut';
-    b.className = 'btn sm ghost';
-    b.addEventListener('click', () => sb.auth.signOut());
-    $('.acts').prepend(b);
-  }
-  b.textContent = 'Sign out';
-  b.title = 'Signed in as ' + email;
-}
-
-// Calls onIn(session) once signed in with a planner open, onOut() after signing out.
-export function watchAuth(onIn, onOut) {
-  sb.auth.onAuthStateChange((event, session) => {
-    // Supabase advises not to await its own calls inside this callback, so defer the work.
-    setTimeout(async () => {
-      if (event === 'PASSWORD_RECOVERY') { recovering = true; showNewPassword(); return; }
-      if (session && session.user.id !== current) {
-        const email = session.user.email || '';
-        let open;
-        try { open = await loadWorkspaces(email); } catch (e) { current = null; showProblem(e); return; }
-        if (!open) { current = null; showNoPlanner(email); return; }
-        current = session.user.id;
-        if (!ui.me) { ui.me = email.split('@')[0].replace(/^./, c => c.toUpperCase()); LS.set('fl-me', ui.me); }
-        addSignOutButton(email);
-        renderBrand();
-        if (!recovering) hideScreen();
-        onIn(session);
-        startNotifications();
-      } else if (!session) {
-        const was = current;
-        current = null;
-        $('#signOut')?.remove();
-        stopNotifications();
-        WS.id = null; WS.role = null; WS.list = [];
-        renderBrand();
-        showSignIn();
-        if (was) onOut();
-      }
-    }, 0);
-  });
-}
+.chgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.chc { background: var(--surface); border-radius: 14px; padding: 12px 16px 14px; box-shadow: 0 0 0 .5px var(--line); align-self: start; margin: 0; }
+.chc.wide { grid-column: span 2; }
+@container (max-width: 720px) { .chc.wide { grid-column: auto; } }
+.chc > summary { align-items: flex-start; padding-bottom: 10px; }
+.chc > summary::before { margin-top: 6px; }
+.chc:not([open]) > summary { padding-bottom: 0; }
+.chh { flex: 1; min-width: 0; display: grid; }
+.chh h3 { margin: 0 0 2px; }
+.chbody { display: grid; gap: 10px; }
+.chbars { display: grid; gap: 2px; align-content: start; }
+.chrow { all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(70px, 32%) 1fr 34px; align-items: center; gap: 8px; padding: 4px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.chrow:hover:not(:disabled) { background: var(--fill2); }
+.chrow:disabled { cursor: default; }
+.chrow:focus-visible, .chcell:focus-visible, .chcol:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+.chl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cht { position: relative; display: flex; height: 12px; }
+.cht > i { display: block; height: 100%; min-width: 2px; background: var(--acc); border-radius: 0 4px 4px 0; }
+.cht > i[class^="st-"] { background: var(--c); border-radius: 0; box-shadow: 2px 0 0 var(--opaque); }
+.cht > i[class^="st-"]:nth-last-child(1 of i) { border-radius: 0 4px 4px 0; box-shadow: none; }
+.chtg { position: absolute; top: -3px; bottom: -3px; border-left: 1.5px dashed var(--ink); opacity: .55; }
+.chv { text-align: right; color: var(--mu); font-variant-numeric: tabular-nums; }
+.chleg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--mu); }
+.chleg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c, var(--acc)); }
+.chleg i.c1 { background: var(--acc); }
+.chleg i.c2 { background: var(--ok); }
+.chleg i.c3 { background: none; border-top: 2px dashed var(--mu); height: 0; border-radius: 0; vertical-align: 3px; }
+.chline { display: grid; gap: 6px; }
+.chplot { position: relative; padding-top: 14px; }
+.chplot svg { display: block; width: 100%; height: 140px; overflow: visible; }
+.chmax { position: absolute; top: 0; left: 0; font-size: 11.5px; color: var(--mu); }
+.chln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chln.c1 { stroke: var(--acc); }
+.chln.c2 { stroke: var(--ok); }
+.chln.c3 { stroke: var(--mu); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.chbase { stroke: var(--line); stroke-width: 1; }
+.chtgl { stroke: var(--ink); stroke-opacity: .5; stroke-dasharray: 4 4; stroke-width: 1.5; }
+.chnow { stroke: var(--line); stroke-width: 1; }
+.chx { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--mu); }
+.chgoal { display: grid; gap: 8px; }
+.chbig { font-size: 34px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+.chbig span { font-size: 18px; color: var(--mu); font-weight: 500; }
+.chgoal span.pb { width: 100%; height: 8px; border-radius: 4px; }
+.chempty { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 14px; }
+/* Donut */
+.chdonut { display: grid; grid-template-columns: 132px 1fr; gap: 14px; align-items: center; }
+.chdonut svg { width: 132px; height: 132px; display: block; }
+.chdonut path { stroke: none; }
+.chdonut path.chslice { cursor: pointer; }
+.chdonut path.chslice:hover { opacity: .82; }
+.chdt { font-size: 20px; font-weight: 600; fill: var(--ink); }
+.chds { font-size: 8.5px; fill: var(--mu); }
+.chlegrow { grid-template-columns: minmax(0, 1fr) 30px 38px; }
+.chsw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+@container (max-width: 380px) { .chdonut { grid-template-columns: 1fr; justify-items: center; } }
+/* Grid */
+.chgridt { border-collapse: separate; border-spacing: 3px; font-size: 12.5px; width: 100%; }
+.chgridt th { font-weight: 500; color: var(--mu); text-align: center; padding: 2px 4px; white-space: nowrap; }
+.chgridt tbody th { text-align: left; color: var(--ink); max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.chgridt td { padding: 0; text-align: center; }
+.chcell { all: unset; box-sizing: border-box; display: block; width: 100%; min-width: 34px; padding: 5px 0; border-radius: 6px; cursor: pointer; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--acc) var(--a), transparent); color: var(--ink); }
+.chcell.hi { color: #fff; font-weight: 600; }
+.chcell:hover { box-shadow: 0 0 0 1.5px var(--ink) inset; }
+.chzero { color: var(--line); }
+/* Columns: due per week */
+.chcols { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; height: 170px; }
+.chcol { all: unset; box-sizing: border-box; display: grid; grid-template-rows: 16px 1fr auto; gap: 4px; cursor: pointer; border-radius: 6px; text-align: center; min-width: 0; }
+.chcol:hover { background: var(--fill2); }
+.chcv { font-size: 12px; color: var(--mu); font-variant-numeric: tabular-nums; }
+.chcb { position: relative; display: flex; align-items: flex-end; justify-content: center; }
+.chcb i { display: block; width: min(70%, 34px); min-height: 2px; background: var(--acc); border-radius: 4px 4px 0 0; }
+.chcol.od .chcb i { background: var(--bd); }
+.chcl { font-size: 11px; color: var(--mu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chcapi { position: absolute; left: -3px; right: -3px; border-top: 1.5px dashed var(--ink); opacity: .5; pointer-events: none; }
