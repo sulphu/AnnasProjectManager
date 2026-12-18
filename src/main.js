@@ -8,6 +8,7 @@ import { loadPanes, renderLayout } from './panes.js';
 import { initInteract } from './interact.js';
 import { initAutocomplete } from './autocomplete.js';
 import { initWorkspaces } from './workspaces.js';
+import { initPeople } from './people.js';
 
 // Fill the static chrome.
 $('#nav').innerHTML = VIEWS.map(v => `<button data-act="view" data-v="${v}">${VN[v]}</button>`).join('');
@@ -22,6 +23,7 @@ initDrawer();
 initInteract();
 initAutocomplete();
 initWorkspaces();
+initPeople();
 index();
 setFilter();
 loadPanes();

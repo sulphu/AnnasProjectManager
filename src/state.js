@@ -27,6 +27,7 @@ export const ui = {
   be: null, // board being edited
   qa: null, // quick-add context
   lastFocus: null,
+  email: '', // the signed-in login, when using Supabase
 };
 
 const DATE = /^\d{4}-\d\d-\d\d$/;
@@ -82,6 +83,22 @@ export const isBlocked = it => it.blockedBy.some(id => { const b = I.get(id); re
 export const hasTag = (it, t) => it.tags.some(x => x.toLowerCase() === String(t).toLowerCase());
 export function nextKey() { let m = 0; for (const it of I.values()) { const n = parseInt(it.key.replace(/\D/g, '')) || 0; if (n > m) m = n; } return m + 1; }
 export function setStatus(o, s) { o.status = s; if (s === 'done') { o.progress = 100; o.doneAt = M.today; } else o.doneAt = ''; }
+
+// People can carry an email (linking them to a login), and a group is a person record
+// with group: true and a list of member names.
+const lc = s => String(s || '').toLowerCase();
+export const peopleRecs = () => [...C.people.values()].filter(p => p && p.name);
+export const groupRec = n => peopleRecs().find(p => p.group && lc(p.name) === lc(n));
+export const membersOf = n => (groupRec(n)?.members || []).map(String);
+export const groupsWith = n => peopleRecs().filter(p => p.group && (p.members || []).some(m => lc(m) === lc(n))).map(p => p.name);
+export const personByEmail = e => (e ? peopleRecs().find(p => !p.group && lc(p.email) === lc(e)) : null);
+// Your name: the person linked to your login, else the name you typed in Settings.
+export const myName = () => (personByEmail(ui.email) || {}).name || ui.me;
+// Every name an @term should match: the name, a group's members, and the groups a person is in.
+export function whoMatches(n) {
+  if (lc(n) === 'me') { const m = myName(); return m ? whoMatches(m) : []; }
+  return [...new Set([n, ...membersOf(n), ...groupsWith(n)].map(lc))];
+}
 
 export function peopleNames() {
   const m = new Map();

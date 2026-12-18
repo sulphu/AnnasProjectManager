@@ -2,7 +2,7 @@
 // Works in the filter bar, board column filters, New item, the board's "+ Add task"
 // lines and the details panel's "Add a sub-item" line.
 import { $, esc, fd, STS, SN, TYPES, TN, PRI, PN } from './util.js';
-import { peopleNames, allTags } from './state.js';
+import { peopleNames, allTags, myName, groupRec, membersOf } from './state.js';
 import { parseDate, qtag, qwho } from './query.js';
 
 const AC_IDS = ['q', 'ceQ', 'qaIn', 'dKidIn'];
@@ -13,7 +13,7 @@ const AC_DATES = [['today', 'today'], ['tomorrow', 'tomorrow'], ['eow', 'end of 
 const AC_OPS = { '<': 'before', '<=': 'on or before', '>': 'after', '>=': 'on or after', ':': 'on', '=': 'on' };
 const AC_WORDS = { before: 'Due before', after: 'Due after', on: 'Due on', by: 'Due by' };
 const AC_VALUES = {
-  is: [['overdue', 'Overdue'], ['open', 'Not done'], ['done', 'Done'], ['blocked', 'Blocked'], ['unscheduled', 'No dates'], ['unassigned', 'No one assigned']],
+  is: [['overdue', 'Overdue'], ['open', 'Not done'], ['done', 'Done'], ['blocked', 'Blocked'], ['unscheduled', 'No dates'], ['unassigned', 'No one assigned'], ['repeating', 'Repeating']],
   status: STS.map(s => [s, SN[s]]),
   type: TYPES.map(t => [t, TN[t]]),
   p: PRI.map(p => [p, PN[p]]),
@@ -28,7 +28,7 @@ function acSuggest(before, forFilter) {
     const neg = m[2], sym = m[3], typed = (m[4] ?? m[5] ?? '').toLowerCase(), start = before.length - (m[0].length - m[1].length);
     const pool = sym === '#'
       ? [...allTags().entries()].sort((a, b) => b[1] - a[1]).map(([t, c]) => ({ ins: neg + qtag(t), label: '#' + t, hint: `${c} item${c === 1 ? '' : 's'}` }))
-      : [...(forFilter ? [{ ins: neg + '@none', label: '@none', hint: 'No one assigned' }] : []), ...peopleNames().map(n => ({ ins: neg + qwho(n), label: '@' + n, hint: '' }))];
+      : [...(forFilter ? [{ ins: neg + '@none', label: '@none', hint: 'No one assigned' }] : []), { ins: neg + '@me', label: '@me', hint: myName() ? `You (${myName()})` : 'You' }, ...peopleNames().map(n => ({ ins: neg + qwho(n), label: '@' + n, hint: groupRec(n) ? `Group · ${membersOf(n).length} ${membersOf(n).length === 1 ? 'person' : 'people'}` : '' }))];
     const key = o => o.label.slice(1).toLowerCase();
     const items = pool.filter(o => key(o).includes(typed)).sort((a, b) => key(b).startsWith(typed) - key(a).startsWith(typed)).slice(0, 8);
     return { start, items };

@@ -1,9 +1,9 @@
 // The filter language used by the filter bar, board columns and quick add.
-//   #tag  #"tag with spaces"  #a|#b  -#tag  @person  @none
+//   #tag  #"tag with spaces"  #a|#b  -#tag  @person  @group  @me  @none
 //   due<24/12/2026  start>=+7d  due:none  status:doing  type:task  p:high
 //   is:overdue|open|done|blocked|unscheduled|unassigned|repeating  progress<50  in:"Project"
 import { pad, ds, T0, addD, SN, TN, PN, STS, PRI } from './util.js';
-import { I, M, ui, prog, isOver, isBlocked, ancestors, kids } from './state.js';
+import { I, M, ui, prog, isOver, isBlocked, ancestors, kids, whoMatches, myName } from './state.js';
 
 export function tokenize(s) {
   const out = [];
@@ -56,7 +56,7 @@ export function compile(q) {
     let f = null;
     switch (t.k) {
       case 'tag': f = it => it.tags.some(g => vals.includes(g.toLowerCase())); break;
-      case 'who': f = it => (vals.includes('none') ? !it.who.length : it.who.some(w => vals.includes(w.toLowerCase()))); break;
+      case 'who': { const want = new Set(vals.flatMap(whoMatches)), none = vals.includes('none'); f = it => (none && !it.who.length) || it.who.some(w => want.has(w.toLowerCase())); break; }
       case 'due': case 'start': {
         const k = t.k;
         if (vals[0] === 'none') { f = it => !it[k]; break; }
@@ -111,7 +111,7 @@ export function parseQuick(v) {
   for (const t of tokenize(friendlyDates(r.rest))) {
     const pri = t.k === 'text' && /^!/.test(t.v) && PRI.find(p => p.startsWith(t.v.slice(1).toLowerCase()));
     if (t.k === 'tag' && !t.neg) { if (t.v && !o.tags.includes(t.v)) o.tags.push(t.v); }
-    else if (t.k === 'who' && !t.neg) { if (t.v) o.who.push(t.v); }
+    else if (t.k === 'who' && !t.neg) { if (t.v) o.who.push(t.v.toLowerCase() === 'me' && myName() ? myName() : t.v); }
     else if ((t.k === 'due' || t.k === 'start') && parseDate(t.v)) o[t.k] = parseDate(t.v);
     else if ((t.k === 'by' || t.k === 'on' || t.k === 'before') && parseDate(t.v)) o.due = parseDate(t.v);
     else if (pri) o.priority = pri;

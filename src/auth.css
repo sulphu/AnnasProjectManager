@@ -36,3 +36,12 @@
 .wsmb { justify-self: start; }
 .wslink { all: unset; cursor: pointer; color: var(--acc); text-decoration: underline; text-underline-offset: 2px; }
 .wslink:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+/* People and groups (Settings). */
+.ppl li { flex-wrap: wrap; }
+.ppl .pn { flex: 1 1 120px; min-width: 0; }
+.ppl .pmail { flex: 1 1 200px; width: auto; font-size: 13px; }
+.grp li { display: grid; gap: 6px; padding: 8px 0; border-bottom: .5px solid var(--line); }
+.grp .gh1 { display: flex; align-items: center; gap: 8px; }
+.grp select { width: auto; }
+#peopleSec { display: grid; gap: 14px; }

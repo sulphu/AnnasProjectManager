@@ -1,6 +1,6 @@
 // The details drawer: edit every field of one item.
 import { $, esc, fd, fdt, clone, LEVEL, TYPES, TN, CHILD, STS, SN, PRI, PN, IC, LS } from './util.js';
-import { I, M, ui, kids, desc, prog, crumb, hasTag, setStatus, ensurePerson, save, newItem, saveCol, lineageTags, mergeTags } from './state.js';
+import { I, M, ui, kids, desc, prog, crumb, hasTag, setStatus, ensurePerson, save, newItem, saveCol, lineageTags, mergeTags, myName, groupRec, membersOf } from './state.js';
 import { allFlat, byDue, parseQuick } from './query.js';
 import { av, tyb, blkH, rowLi } from './ui.js';
 import { canEdit } from './store.js';
@@ -10,7 +10,7 @@ export function parentOpts(type, sel, excl) {
   const bad = excl ? new Set([excl, ...desc(excl).map(d => d.id)]) : new Set();
   return '<option value="">None (top level)</option>' + allFlat()
     .filter(({ it }) => LEVEL[it.type] < LEVEL[type] && !bad.has(it.id))
-    .map(({ it, d }) => `<option value="${it.id}" ${it.id === sel ? 'selected' : ''}>${' '.repeat(d)}${esc(it.title)} · ${TN[it.type]}</option>`).join('');
+    .map(({ it, d }) => `<option value="${it.id}" ${it.id === sel ? 'selected' : ''}>${' '.repeat(d)}${esc(it.title)} · ${TN[it.type]}</option>`).join('');
 }
 
 export const curItem = () => I.get(ui.open);
@@ -49,7 +49,7 @@ export function renderDrawer(keepFocus) {
   </div>
   <div class="dprog"><label for="dProg">Progress</label><input type="range" id="dProg" min="0" max="100" step="5" value="${p}" ${it.auto && k.length ? 'disabled' : ''}><output id="dProgO">${p}%</output>${k.length ? `<label class="inl"><input type="checkbox" id="dAuto" ${it.auto ? 'checked' : ''}> Average of sub-items</label>` : ''}</div>
   ${repeatSec(it, k.length)}
-  <div class="dsec"><div class="dl">People</div><div class="chips">${it.who.map(n => `<span class="chipx">${av(n)}${esc(n)}<button data-act="rmWho" data-v="${esc(n)}" aria-label="Remove ${esc(n)}">×</button></span>`).join('')}<input id="dWho" list="plist" placeholder="Add person" aria-label="Add person" autocomplete="off"></div></div>
+  <div class="dsec"><div class="dl">People</div><div class="chips">${it.who.map(n => `<span class="chipx" ${groupRec(n) ? `title="Group: ${esc(membersOf(n).join(', ') || 'no one yet')}"` : ''}>${av(n)}${esc(n)}${groupRec(n) ? ' <span class="mu sm">group</span>' : ''}<button data-act="rmWho" data-v="${esc(n)}" aria-label="Remove ${esc(n)}">×</button></span>`).join('')}<input id="dWho" list="plist" placeholder="Add person" aria-label="Add person" autocomplete="off"></div></div>
   <div class="dsec"><div class="dl">Tags</div><div class="chips">${it.tags.map(t => `<span class="chipx">#${esc(t)}<button data-act="rmTag" data-v="${esc(t)}" aria-label="Remove tag ${esc(t)}">×</button></span>`).join('')}<input id="dTag" list="tlist" placeholder="#tag (spaces allowed)" aria-label="Add tag" autocomplete="off"></div>
     ${fromParent.length ? `<div class="inh"><span class="mu sm">From parent:</span>${fromParent.map(t => `<button class="tag add" data-act="addTag" data-v="${esc(t)}" title="Add #${esc(t)} to this item">+ #${esc(t)}</button>`).join('')}<button class="btn sm ghost" data-act="addAllTags">Add all</button></div>` : ''}
     ${needPush ? `<button class="btn sm ghost push" data-act="pushTags">Add this item’s tags to all ${below.length} sub-item${below.length > 1 ? 's' : ''}</button>` : ''}</div>
@@ -57,7 +57,7 @@ export function renderDrawer(keepFocus) {
   <div class="dsec"><label for="dNotes" class="dl">Notes</label><textarea id="dNotes" rows="4" placeholder="Details, links, context">${esc(it.notes)}</textarea></div>
   ${CHILD[it.type].length ? `<div class="dsec"><div class="dl">Sub-items (${k.length})</div>${k.length ? `<ul class="rows sm">${k.map(rowLi).join('')}</ul>` : ''}<form id="dKid" class="kadd2"><select id="dKidT" aria-label="Sub-item type">${CHILD[it.type].map(t => `<option value="${t}">${TN[t]}</option>`).join('')}</select><input id="dKidIn" placeholder="Add a sub-item" aria-label="New sub-item title" autocomplete="off"></form>${kidTags.length ? `<label class="inl sm mu"><input type="checkbox" id="dKidInh" ${inhOn ? 'checked' : ''}> Give new sub-items these tags (${kidTags.map(t => '#' + esc(t)).join(' ')})</label>` : ''}</div>` : ''}
   <div class="dsec"><div class="dl">Comments</div>${it.comments.map(c => `<div class="cm"><b>${esc(c.who || 'Someone')}</b> <span class="mu sm">${c.at ? esc(fdt(c.at)) : ''}</span><p>${esc(c.text)}</p></div>`).join('')}
-    <form id="dCm">${ui.me ? '' : '<input id="dMe" placeholder="Your name" aria-label="Your name">'}<textarea id="dCmIn" rows="2" placeholder="Write a comment" aria-label="Comment"></textarea><button class="btn sm" type="submit">Comment</button></form></div>
+    <form id="dCm">${myName() ? '' : '<input id="dMe" placeholder="Your name" aria-label="Your name">'}<textarea id="dCmIn" rows="2" placeholder="Write a comment" aria-label="Comment"></textarea><button class="btn sm" type="submit">Comment</button></form></div>
   <div class="dfoot"><button class="btn sm ghost" data-act="dup">Duplicate${dn ? ' with sub-items' : ''}</button><span class="sp"></span><button class="btn sm danger" data-act="delItem">Delete${dn ? ` + ${dn} sub-item${dn > 1 ? 's' : ''}` : ''}</button></div>`;
   fit($('#dTitle'));
   dr.scrollTop = top;
@@ -158,7 +158,7 @@ export function initDrawer() {
       const me = $('#dMe');
       if (me && me.value.trim()) { ui.me = me.value.trim(); LS.set('fl-me', ui.me); }
       const o = clone(it);
-      o.comments = [...o.comments, { who: ui.me || 'Someone', text: v, at: Date.now() }].slice(-100);
+      o.comments = [...o.comments, { who: myName() || 'Someone', text: v, at: Date.now() }].slice(-100);
       save(o);
       renderDrawer();
     }

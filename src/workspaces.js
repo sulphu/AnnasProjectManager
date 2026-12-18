@@ -2,7 +2,7 @@
 // and the name at the top of the page opens a menu to switch between them.
 // Without Supabase there is one planner per browser, and only its name is kept.
 import { $, esc, LS } from './util.js';
-import { S, ui } from './state.js';
+import { C, S, ui, peopleRecs, personByEmail, membersOf } from './state.js';
 import { modal, toast, copy } from './ui.js';
 import { sb } from './supabase.js';
 
@@ -23,6 +23,7 @@ export const suggestName = email => {
 // Finds the planners this email belongs to and picks the last one used. Returns it, or null.
 export async function loadWorkspaces(email) {
   WS.email = String(email || '').toLowerCase();
+  ui.email = WS.email;
   const [m, t] = await Promise.all([
     sb.from('workspace_members').select('workspace_id, role, workspaces(name)').eq('email', WS.email),
     sb.from('team_members').select('email').limit(1),
@@ -126,19 +127,26 @@ async function refreshMembers() {
   memberRows = data;
   renderMembers();
 }
+// The emails of a group's members (from Settings → People), for giving a whole group access.
+const groupEmails = g => [...new Set(membersOf(g.name).map(n => (peopleRecs().find(p => !p.group && p.name.toLowerCase() === n.toLowerCase()) || {}).email).filter(Boolean).map(e => e.toLowerCase()))];
+
 function renderMembers() {
   const own = isOwner(), owners = memberRows.filter(r => r.role === 'owner').length;
+  const groups = peopleRecs().filter(g => g.group && groupEmails(g).length).sort((a, b) => a.name.localeCompare(b.name));
   const roleSel = (cur, attr) => `<select ${attr}>${Object.keys(ROLES).map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${ROLES[k]}</option>`).join('')}</select>`;
   $('#mcard').innerHTML = `<h2>Members and access</h2>
   <p class="mu">Everyone listed can sign in and open <b>${esc(plannerName())}</b>. Owners can edit, rename and manage members; editors can add and change items; viewers can only look.</p>
   <ul class="plist wsl">${memberRows.map(r => {
     const me = r.email === WS.email, lastOwner = r.role === 'owner' && owners === 1;
-    return `<li><span class="sp">${esc(r.email)}${me ? ' <span class="mu sm">(you)</span>' : ''}</span>
+    const who = personByEmail(r.email);
+    return `<li><span class="sp">${esc(r.email)}${who ? ` <span class="mu sm">· ${esc(who.name)}</span>` : ''}${me ? ' <span class="mu sm">(you)</span>' : ''}</span>
     ${own && !(me && lastOwner) ? roleSel(r.role, `data-wsrole="${esc(r.email)}" aria-label="Role for ${esc(r.email)}"`) : `<span class="mu sm">${ROLES[r.role]}</span>`}
     ${own && !me ? `<button class="btn sm ghost" type="button" data-wsact="remove" data-email="${esc(r.email)}">Remove</button>` : ''}</li>`;
   }).join('')}</ul>
   ${own ? `<form id="wsInv" class="kadd2 wsinv"><input id="wsInvE" type="email" placeholder="name@example.org" aria-label="Email address to add" autocomplete="off" required>${roleSel('editor', 'id="wsInvR" aria-label="Role for the new member"')}<button class="btn sm" type="submit">Add</button></form>
-  <p class="mu sm">They sign in at this page with that email address. Adding them doesn’t send an email, so let them know yourself: <button class="wslink" type="button" data-wsact="copyInvite">copy an invitation message</button>.</p>` : ''}
+  ${groups.length ? `<form id="wsGrp" class="kadd2 wsinv"><select id="wsGrpG" aria-label="Group to add">${groups.map(g => `<option value="${esc(g.id)}">${esc(g.name)} (${groupEmails(g).length} with email)</option>`).join('')}</select>${roleSel('editor', 'id="wsGrpR" aria-label="Role for the group"')}<button class="btn sm" type="submit">Add group</button></form>` : ''}
+  <p class="mu sm">They sign in at this page with that email address. Adding them doesn’t send an email, so let them know yourself: <button class="wslink" type="button" data-wsact="copyInvite">copy an invitation message</button>.</p>
+  <p class="mu sm">${groups.length ? 'Adding a group adds everyone in it now; people who join the group later need adding too.' : 'To add a whole group at once, give people their emails and put them in a group under Settings → People.'}</p>` : ''}
   <div class="mfoot">${own ? '<button class="btn danger" type="button" data-wsact="delete">Delete this planner</button>' : '<button class="btn ghost" type="button" data-wsact="leave">Leave this planner</button>'}<span class="sp"></span><button class="btn pri" data-act="closeModal">Done</button></div>`;
 }
 
@@ -150,6 +158,16 @@ async function addMember() {
   toast(`Added ${email} as ${ROLES[role].toLowerCase()}`);
   await refreshMembers();
   $('#wsInvE')?.focus();
+}
+async function addGroup() {
+  const g = C.people.get($('#wsGrpG').value), role = $('#wsGrpR').value;
+  if (!g) return;
+  const have = new Set(memberRows.map(r => r.email)), emails = groupEmails(g).filter(e => !have.has(e));
+  if (!emails.length) { toast(`Everyone in ${g.name} with an email is already a member.`); return; }
+  const { error } = await sb.from('workspace_members').insert(emails.map(email => ({ workspace_id: WS.id, email, role })));
+  if (error) { toast('Couldn’t add them: ' + error.message); return; }
+  toast(`Added ${emails.length} ${emails.length === 1 ? 'person' : 'people'} from ${g.name}`);
+  await refreshMembers();
 }
 async function setRole(email, role) {
   const { error } = await sb.from('workspace_members').update({ role }).eq('workspace_id', WS.id).eq('email', email);
@@ -214,6 +232,7 @@ export function initWorkspaces() {
   document.addEventListener('submit', e => {
     const f = e.target;
     if (f.id === 'wsInv') { e.preventDefault(); addMember(); }
+    else if (f.id === 'wsGrp') { e.preventDefault(); addGroup(); }
     else if (f.id === 'wsNewF') {
       e.preventDefault();
       const b = f.querySelector('[type=submit]');

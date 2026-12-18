@@ -1,6 +1,6 @@
 // Everything the user does: clicks, keyboard, drag and drop, dialogs.
 import { $, esc, uid, clone, pad, pd, addD, diffD, fd, LS, TYPES, TN, CHILD, STS, SN, PRI, VIEWS, MAX_PANES } from './util.js';
-import { C, I, M, S, ui, kids, desc, prog, crumb, hasTag, setStatus, peopleNames, allTags, ensurePerson, put, del, save, newItem, snap, undo, norm, nextKey, saveCol, lineageTags, mergeTags } from './state.js';
+import { C, I, M, S, ui, kids, desc, prog, crumb, hasTag, setStatus, peopleNames, allTags, ensurePerson, put, del, save, newItem, snap, undo, norm, nextKey, saveCol, lineageTags, mergeTags, personByEmail, myName } from './state.js';
 import { tokenize, compile, parseQuick, vis, filtering, setFilter, qtag, qwho } from './query.js';
 import { describeRepeat } from './repeat.js';
 import { av, prc, rowLi, modal, closeModal, toast, tip, hideTip, copy, download } from './ui.js';
@@ -10,6 +10,7 @@ import { activePane, paneOf, setActive, setView, splitPane, closePane, savePanes
 import { boards, getBoard } from './views/board.js';
 import { itemsOnDay } from './views/calendar.js';
 import { plannerSettingsHtml } from './workspaces.js';
+import { peopleSettingsHtml } from './people.js';
 
 /* ---------- filter bar ---------- */
 function setQ(v) {
@@ -275,7 +276,7 @@ function importData(d) {
 
 const HELP = `<h2>Filter syntax</h2><p class="mu">Works in the filter bar (every pane) and in board columns. Terms combine with AND.</p><div class="help">
 <code>#EPACC</code><span>has the tag</span><code>#"Vicky needs to look at this"</code><span>a tag with spaces</span><code>#EPACC|#Admin</code><span>either tag</span><code>-#Admin</code><span>exclude (works with any term)</span>
-<code>@Vicky</code><span>assigned to Vicky; <code>@none</code> for unassigned</span><code>due&lt;24/12/2026</code><span>also <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>due:today</code> <code>due:none</code></span>
+<code>@Vicky</code><span>assigned to Vicky, or to a group she’s in; <code>@me</code> for you, <code>@none</code> for unassigned</span><code>@"Field team"</code><span>a group: items for the group or anyone in it</span><code>due&lt;24/12/2026</code><span>also <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>due:today</code> <code>due:none</code></span>
 <code>start&gt;=+7d</code><span>dates: 24/12/2026, 24/12, 2026-12-24, today, tomorrow, +3d, -1w, +1m, eow, eom</span>
 <code>status:doing</code><span>todo, doing, review, done</span><code>is:overdue</code><span>also is:open, is:done, is:blocked, is:unscheduled, is:unassigned, is:repeating</span>
 <code>type:task</code><span>project, subproject, task, subtask</span><code>p:high</code><span>urgent, high, med, low</span><code>progress&lt;50</code><span>progress threshold</span>
@@ -283,12 +284,10 @@ const HELP = `<h2>Filter syntax</h2><p class="mu">Works in the filter bar (every
 <p class="mu sm">Keys: N new item · / filter · 1–6 view in the active pane · \\ split · Esc close · Ctrl/⌘ K new item.</p><div class="mfoot"><span class="sp"></span><button class="btn pri" data-act="closeModal">Done</button></div>`;
 
 function settings() {
-  const people = [...C.people.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
   modal(`<h2>Settings and data</h2>
   ${plannerSettingsHtml()}
-  <label class="fld">Your name, shown on comments<input id="stMe" value="${esc(ui.me)}" placeholder="e.g. Hugh"></label>
-  <div class="dsec"><div class="dl">People you can assign</div><ul class="plist">${people.map(p => `<li>${av(String(p.name))}<span class="sp">${esc(p.name)}</span><button class="btn sm ghost" data-act="rmPerson" data-id="${esc(p.id)}">Remove</button></li>`).join('') || '<li class="mu">No one yet. People are added when you assign them.</li>'}</ul>
-    <form id="stP" class="kadd2"><input id="stPin" placeholder="Add a person" aria-label="Add a person"><button class="btn sm">Add</button></form><p class="mu sm">Removing someone here keeps them on items they’re assigned to.</p></div>
+  ${personByEmail(ui.email) ? `<p class="mu sm">Your comments are signed <b>${esc(myName())}</b>, the person linked to your login under People.</p>` : `<label class="fld">Your name, shown on comments<input id="stMe" value="${esc(ui.me)}" placeholder="e.g. Hugh"></label>`}
+  ${peopleSettingsHtml()}
   <div class="dsec"><div class="dl">Backup</div><div class="mfoot"><button class="btn sm ghost" data-act="exportJSON">Export JSON</button><button class="btn sm ghost" data-act="csvAll">Export CSV</button><label class="btn sm ghost">Import JSON file<input type="file" id="stFile" accept="application/json,.json" hidden></label></div>
     <textarea id="stImp" rows="3" placeholder="…or paste a JSON backup here" aria-label="Import JSON"></textarea><div class="mfoot"><button class="btn sm ghost" data-act="importJSON">Import pasted JSON</button><span class="mu sm">${I.size} items · ${S.mode === 'sb' ? 'saved to Supabase and shared with this planner’s members' : S.mode === 'db' ? 'saved and shared with everyone who can edit this artifact' : 'saved in this browser'}</span></div></div>
   <div class="mfoot"><span class="sp"></span><button class="btn pri" data-act="closeModal">Done</button></div>`);
