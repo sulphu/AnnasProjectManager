@@ -10,3 +10,29 @@
 .lnk2:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .lmsg { font-size: 13px; color: var(--mu); min-height: 1.2em; }
 .lmsg.err { color: var(--bd); }
+
+/* Planner switcher and members (Supabase). */
+#appName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsbtn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; border-radius: 8px; padding: 2px 6px; margin: -2px -6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsbtn:hover { background: var(--surface); }
+.wsbtn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.wsbtn .i { width: 16px; height: 16px; flex: none; opacity: .6; }
+.wsmenu { position: fixed; z-index: 400; width: min(300px, calc(100vw - 16px)); padding: 6px; display: grid; gap: 2px; background: var(--glass-solid); box-shadow: 0 12px 40px rgba(0, 0, 0, .14), 0 0 0 .5px var(--line); }
+.wsmenu .wsh { font-size: 12px; color: var(--mu); padding: 6px 10px 4px; }
+.wsmenu button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 14px; }
+.wsmenu button:hover, .wsmenu button:focus-visible { background: var(--surface); }
+.wsmenu button[aria-checked="true"] { font-weight: 600; }
+.wsmenu button[aria-checked="true"]::before { content: '✓'; color: var(--acc); }
+.wsmenu button[aria-checked="false"]::before { content: ''; width: .7em; }
+.wsmenu .wsn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsmenu .wsr { font-size: 12px; color: var(--mu); font-weight: 400; }
+.wsmenu hr { border: 0; border-top: .5px solid var(--line); margin: 4px 6px; }
+.wsl li { gap: 8px; }
+.wsl select { width: auto; }
+.wsinv { display: flex; gap: 8px; flex-wrap: wrap; }
+.wsinv input { flex: 1 1 200px; }
+.wsinv select { width: auto; }
+#stName { width: 100%; }
+.wsmb { justify-self: start; }
+.wslink { all: unset; cursor: pointer; color: var(--acc); text-decoration: underline; text-underline-offset: 2px; }
+.wslink:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }

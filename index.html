@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Anna's project planner</title>
+<title>Project planner</title>
 <meta name="claude:search" content="A project and ticket tracker with projects, sub-projects, tasks and sub-tasks, each with its own dates, progress, people and #tags. Open up to three views side by side: overview, project tree, ticket table, kanban board with filtered columns, Gantt chart and calendar. Light, minimal frosted-glass look in the style of Apple's Liquid Glass, Linear or Things.">
 <link rel="stylesheet" href="./src/styles.css">
 <link rel="stylesheet" href="./src/colours.css">
@@ -16,8 +16,7 @@
 </head>
 <body>
 <header class="top glass">
-  <div class="brand"><span class="mark" aria-hidden="true"></span>Anna's project planner</div>
-  <nav id="nav" class="seg" aria-label="View in the active pane"></nav>
+  <div class="brand"><span class="mark" aria-hidden="true"></span><span id="appName">Project planner</span></div>  <nav id="nav" class="seg" aria-label="View in the active pane"></nav>
   <div class="acts">
     <button class="ib" id="splitBtn" data-act="split" aria-label="Open another pane side by side" title="Split view ( \ )"></button>
     <button class="btn pri" data-act="newTask">New</button>

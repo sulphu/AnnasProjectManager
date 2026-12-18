@@ -9,6 +9,7 @@ import { openItem, closeDrawer, curItem, renderDrawer, parentOpts } from './draw
 import { activePane, paneOf, setActive, setView, splitPane, closePane, savePanes, renderPane, renderPanes, renderLayout, routeHash, flushDirty, gToday } from './panes.js';
 import { boards, getBoard } from './views/board.js';
 import { itemsOnDay } from './views/calendar.js';
+import { plannerSettingsHtml } from './workspaces.js';
 
 /* ---------- filter bar ---------- */
 function setQ(v) {
@@ -284,11 +285,12 @@ const HELP = `<h2>Filter syntax</h2><p class="mu">Works in the filter bar (every
 function settings() {
   const people = [...C.people.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
   modal(`<h2>Settings and data</h2>
+  ${plannerSettingsHtml()}
   <label class="fld">Your name, shown on comments<input id="stMe" value="${esc(ui.me)}" placeholder="e.g. Hugh"></label>
-  <div class="dsec"><div class="dl">People</div><ul class="plist">${people.map(p => `<li>${av(String(p.name))}<span class="sp">${esc(p.name)}</span><button class="btn sm ghost" data-act="rmPerson" data-id="${esc(p.id)}">Remove</button></li>`).join('') || '<li class="mu">No one yet. People are added when you assign them.</li>'}</ul>
+  <div class="dsec"><div class="dl">People you can assign</div><ul class="plist">${people.map(p => `<li>${av(String(p.name))}<span class="sp">${esc(p.name)}</span><button class="btn sm ghost" data-act="rmPerson" data-id="${esc(p.id)}">Remove</button></li>`).join('') || '<li class="mu">No one yet. People are added when you assign them.</li>'}</ul>
     <form id="stP" class="kadd2"><input id="stPin" placeholder="Add a person" aria-label="Add a person"><button class="btn sm">Add</button></form><p class="mu sm">Removing someone here keeps them on items they’re assigned to.</p></div>
   <div class="dsec"><div class="dl">Backup</div><div class="mfoot"><button class="btn sm ghost" data-act="exportJSON">Export JSON</button><button class="btn sm ghost" data-act="csvAll">Export CSV</button><label class="btn sm ghost">Import JSON file<input type="file" id="stFile" accept="application/json,.json" hidden></label></div>
-    <textarea id="stImp" rows="3" placeholder="…or paste a JSON backup here" aria-label="Import JSON"></textarea><div class="mfoot"><button class="btn sm ghost" data-act="importJSON">Import pasted JSON</button><span class="mu sm">${I.size} items · ${S.mode === 'sb' ? 'saved to Supabase and shared with your team' : S.mode === 'db' ? 'saved and shared with everyone who can edit this artifact' : 'saved in this browser'}</span></div></div>
+    <textarea id="stImp" rows="3" placeholder="…or paste a JSON backup here" aria-label="Import JSON"></textarea><div class="mfoot"><button class="btn sm ghost" data-act="importJSON">Import pasted JSON</button><span class="mu sm">${I.size} items · ${S.mode === 'sb' ? 'saved to Supabase and shared with this planner’s members' : S.mode === 'db' ? 'saved and shared with everyone who can edit this artifact' : 'saved in this browser'}</span></div></div>
   <div class="mfoot"><span class="sp"></span><button class="btn pri" data-act="closeModal">Done</button></div>`);
 }
 

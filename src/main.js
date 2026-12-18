@@ -7,6 +7,7 @@ import { initDrawer } from './drawer.js';
 import { loadPanes, renderLayout } from './panes.js';
 import { initInteract } from './interact.js';
 import { initAutocomplete } from './autocomplete.js';
+import { initWorkspaces } from './workspaces.js';
 
 // Fill the static chrome.
 $('#nav').innerHTML = VIEWS.map(v => `<button data-act="view" data-v="${v}">${VN[v]}</button>`).join('');
@@ -20,6 +21,7 @@ $('#hideBtn').setAttribute('aria-pressed', ui.hide);
 initDrawer();
 initInteract();
 initAutocomplete();
+initWorkspaces();
 index();
 setFilter();
 loadPanes();
