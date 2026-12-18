@@ -46,7 +46,7 @@ Used by the filter bar and by board columns. Terms combine with AND.
 | `#"User needs to look at this"` | tag with spaces |
 | `#Tag\|#Admin` | either tag |
 | `-#Admin` | exclude (works with any term) |
-| `User`, `@none` | assigned to User / unassigned |
+| `@User`, `@none` | assigned to User / unassigned |
 | `due<24/12/2026` | also `<=`, `>`, `>=`, `due:today`, `due:none`, and `start…` |
 | dates | `24/12/2026`, `24/12`, `2026-12-24`, `today`, `tomorrow`, `+3d`, `-1w`, `+1m`, `eow`, `eom` |
 | `status:doing` | `todo`, `doing`, `review`, `done` |

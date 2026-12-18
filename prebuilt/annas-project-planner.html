@@ -361,7 +361,7 @@ body.dragmode { cursor: grabbing; user-select: none; -webkit-user-select: none; 
 <div class="fbar">
   <div class="qwrap glass">
     <span id="qIcon"></span>
-    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder='Filter every pane: #Tag  User  due<24/12/2026  is:open' aria-label="Filter every pane">
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder='Filter every pane: #Tag @User  due<24/12/2026  is:open' aria-label="Filter every pane">
     <button class="ib xs" id="helpBtn" data-act="help" aria-label="Filter syntax help"></button>
   </div>
   <button class="chip" id="hideBtn" data-act="hide" aria-pressed="false">Hide done</button>
@@ -634,7 +634,7 @@ function compile(q) {
   return it => tests.every(f => f(it));
 }
 
-// "Book flights #Tag User due:20/12 !high" -> fields for a new item.
+// "Book flights #Tag @User due:20/12 !high" -> fields for a new item.
 function parseQuick(v) {
   const o = { title: '', tags: [], who: [], due: '', start: '', priority: 'med', status: 'todo' };
   const words = [];
@@ -1413,7 +1413,7 @@ function colEditor(boardId, colId) {
     <label class="inl mu">Due before <input type="date" id="ceD"></label></div>
   <fieldset><legend>When a card is dropped here</legend><div class="row3">
     <label class="fld">Set status<select id="ceDs"><option value="">Leave as is</option>${STS.map(s => `<option value="${s}" ${d.status === s ? 'selected' : ''}>${SN[s]}</option>`).join('')}</select></label>
-    <label class="fld">Add tag<input id="ceDt" list="tlist" value="${esc(d.tag || '')}" placeholder="EPACC"></label>
+    <label class="fld">Add tag<input id="ceDt" list="tlist" value="${esc(d.tag || '')}" placeholder="Project"></label>
     <label class="fld">Assign to<input id="ceDw" list="plist" value="${esc(d.who || '')}" placeholder="User"></label></div>
     <p class="mu sm">Dropped cards also get any tags and people this column’s filter asks for. A tag added here comes off when the card moves to another column on this board.</p></fieldset>
   <label class="fld">Card limit (0 for none)<input type="number" min="0" id="ceL" value="${+c.limit || 0}"></label>
@@ -1604,7 +1604,7 @@ function importData(d) {
 
 const HELP = `<h2>Filter syntax</h2><p class="mu">Works in the filter bar (every pane) and in board columns. Terms combine with AND.</p><div class="help">
 <code>#Tag</code><span>has the tag</span><code>#"User needs to look at this"</code><span>a tag with spaces</span><code>#Tag|#Admin</code><span>either tag</span><code>-#Admin</code><span>exclude (works with any term)</span>
-<code>@user</code><span>assigned to User; <code>@none</code> for unassigned</span><code>due&lt;24/12/2026</code><span>also <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>due:today</code> <code>due:none</code></span>
+<code>@user</code><span>assigned to user; <code>@none</code> for unassigned</span><code>due&lt;24/12/2026</code><span>also <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>due:today</code> <code>due:none</code></span>
 <code>start&gt;=+7d</code><span>dates: 24/12/2026, 24/12, 2026-12-24, today, tomorrow, +3d, -1w, +1m, eow, eom</span>
 <code>status:doing</code><span>todo, doing, review, done</span><code>is:overdue</code><span>also is:open, is:done, is:blocked, is:unscheduled, is:unassigned</span>
 <code>type:task</code><span>project, subproject, task, subtask</span><code>p:high</code><span>urgent, high, med, low</span><code>progress&lt;50</ code><span>progress threshold</span>
