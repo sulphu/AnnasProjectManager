@@ -104,7 +104,7 @@ export function parseRepeat(v) {
   return { repeat, due, rest: v.replace(/\s+/g, ' ').trim() };
 }
 
-// "Book flights #EPACC @Vicky due:20/12 !high every week" -> fields for a new item.
+// "Book flights #Tag User due:20/12 !high every week" -> fields for a new item.
 export function parseQuick(v) {
   const o = { title: '', tags: [], who: [], due: '', start: '', priority: 'med', status: 'todo', repeat: null };
   const words = [], r = parseRepeat(v);

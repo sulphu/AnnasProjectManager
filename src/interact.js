@@ -75,8 +75,8 @@ function colEditor(boardId, colId) {
   const d = c.drop || {};
   ui.ce = { id: c.id, board: b.id };
   modal(`<h2>${colId ? 'Edit column' : 'New column'}</h2>
-  <label class="fld">Name<input id="ceN" value="${esc(c.name)}" placeholder="e.g. Vicky to review"></label>
-  <label class="fld">Show cards matching<input id="ceQ" value="${esc(c.q)}" placeholder='#EPACC #"Vicky needs to look at this" due<24/12/2026' autocomplete="off" spellcheck="false"></label>
+  <label class="fld">Name<input id="ceN" value="${esc(c.name)}" placeholder="e.g. User to review"></label>
+  <label class="fld">Show cards matching<input id="ceQ" value="${esc(c.q)}" placeholder='#Tag #"User needs to look at this" due<24/12/2026' autocomplete="off" spellcheck="false"></label>
   <p class="mu sm" id="ceCount"></p>
   <div class="ins"><span class="mu">Add:</span>
     <select id="ceT" aria-label="Tag"><option value="">Tag…</option>${[...allTags().keys()].sort().map(t => `<option value="${esc(t)}">#${esc(t)}</option>`).join('')}</select>
@@ -85,8 +85,8 @@ function colEditor(boardId, colId) {
     <label class="inl mu">Due before <input type="date" id="ceD"></label></div>
   <fieldset><legend>When a card is dropped here</legend><div class="row3">
     <label class="fld">Set status<select id="ceDs"><option value="">Leave as is</option>${STS.map(s => `<option value="${s}" ${d.status === s ? 'selected' : ''}>${SN[s]}</option>`).join('')}</select></label>
-    <label class="fld">Add tag<input id="ceDt" list="tlist" value="${esc(d.tag || '')}" placeholder="EPACC"></label>
-    <label class="fld">Assign to<input id="ceDw" list="plist" value="${esc(d.who || '')}" placeholder="Vicky"></label></div>
+    <label class="fld">Add tag<input id="ceDt" list="tlist" value="${esc(d.tag || '')}" placeholder="Project"></label>
+    <label class="fld">Assign to<input id="ceDw" list="plist" value="${esc(d.who || '')}" placeholder="User"></label></div>
     <p class="mu sm">Dropped cards also get any tags and people this column’s filter asks for. A tag added here comes off when the card moves to another column on this board.</p></fieldset>
   <label class="fld">Card limit (0 for none)<input type="number" min="0" id="ceL" value="${+c.limit || 0}"></label>
   <div class="mfoot">${colId ? '<button class="btn ghost" data-act="colMove" data-dir="-1">Move left</button><button class="btn ghost" data-act="colMove" data-dir="1">Move right</button><button class="btn danger" data-act="colDel">Delete</button>' : ''}<span class="sp"></span><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="colSave">Save</button></div>`, 'ce');
@@ -275,12 +275,12 @@ function importData(d) {
 }
 
 const HELP = `<h2>Filter syntax</h2><p class="mu">Works in the filter bar (every pane) and in board columns. Terms combine with AND.</p><div class="help">
-<code>#EPACC</code><span>has the tag</span><code>#"Vicky needs to look at this"</code><span>a tag with spaces</span><code>#EPACC|#Admin</code><span>either tag</span><code>-#Admin</code><span>exclude (works with any term)</span>
-<code>@Vicky</code><span>assigned to Vicky, or to a group she’s in; <code>@me</code> for you, <code>@none</code> for unassigned</span><code>@"Field team"</code><span>a group: items for the group or anyone in it</span><code>due&lt;24/12/2026</code><span>also <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>due:today</code> <code>due:none</code></span>
+<code>#Tag</code><span>has the tag</span><code>#"User needs to look at this"</code><span>a tag with spaces</span><code>#Tag|#Admin</code><span>either tag</span><code>-#Admin</code><span>exclude (works with any term)</span>
+<code>@user</code><span>assigned to User, or to a group she’s in; <code>@me</code> for you, <code>@none</code> for unassigned</span><code>@"Field team"</code><span>a group: items for the group or anyone in it</span><code>due&lt;24/12/2026</code><span>also <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>due:today</code> <code>due:none</code></span>
 <code>start&gt;=+7d</code><span>dates: 24/12/2026, 24/12, 2026-12-24, today, tomorrow, +3d, -1w, +1m, eow, eom</span>
 <code>status:doing</code><span>todo, doing, review, done</span><code>is:overdue</code><span>also is:open, is:done, is:blocked, is:unscheduled, is:unassigned, is:repeating</span>
 <code>type:task</code><span>project, subproject, task, subtask</span><code>p:high</code><span>urgent, high, med, low</span><code>progress&lt;50</code><span>progress threshold</span>
-<code>in:"Cameroon"</code><span>inside a parent whose title contains this</span><code>visa</code><span>plain words search titles and notes</span></div>
+<code>in:"Project "</code><span>inside a parent whose title contains this</span><code>visa</code><span>plain words search titles and notes</span></div>
 <p class="mu sm">Keys: N new item · / filter · 1–6 view in the active pane · \\ split · Esc close · Ctrl/⌘ K new item.</p><div class="mfoot"><span class="sp"></span><button class="btn pri" data-act="closeModal">Done</button></div>`;
 
 function settings() {
@@ -372,7 +372,7 @@ const ACT = {
   saveFilter: () => {
     if (!ui.q.trim()) { toast('Type a filter first, then save it.'); return; }
     if (!canEdit()) return;
-    modal(`<h2>Save filter</h2><p><code>${esc(ui.q)}</code></p><label class="fld">Name<input id="sfN" placeholder="e.g. EPACC this week"></label><div class="mfoot"><span class="sp"></span><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="sfSave">Save</button></div>`);
+    modal(`<h2>Save filter</h2><p><code>${esc(ui.q)}</code></p><label class="fld">Name<input id="sfN" placeholder="e.g. Project this week"></label><div class="mfoot"><span class="sp"></span><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="sfSave">Save</button></div>`);
   },
   sfSave: () => { put('filters', { id: uid(), name: $('#sfN').value.trim() || ui.q, q: ui.q }); closeModal(); },
   useFilter: el => { const f = C.filters.get(el.dataset.id); if (f) setQ(String(f.q || '')); },

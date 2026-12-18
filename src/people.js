@@ -27,7 +27,7 @@ function peopleBody() {
     ${others.length ? `<select data-paddm="${esc(g.id)}" aria-label="Add someone to ${esc(g.name)}"><option value="">Add someone…</option>${others.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}</select>` : ''}</div></li>`;
   }).join('')}</ul>` : ''}
   <form id="pgNew" class="kadd2"><input id="pgNewN" placeholder="New group, e.g. Field team" aria-label="New group name" autocomplete="off"><button class="btn sm" type="submit">Create group</button></form>
-  <p class="mu sm">Assign a group like a person. <code>@"Field team"</code> finds items for the group or anyone in it, and <code>@Vicky</code> includes her groups’ items. Owners can give a whole group access under Members and access.</p></div>`;
+  <p class="mu sm">Assign a group like a person. <code>@"Field team"</code> finds items for the group or anyone in it, and <code>User</code> includes her groups’ items. Owners can give a whole group access under Members and access.</p></div>`;
 }
 function refreshPeople() { const s = $('#peopleSec'); if (s) s.innerHTML = peopleBody(); }
 

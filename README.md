@@ -28,7 +28,7 @@ To put it on a shared server for a team, swap `src/store.js` for your own back e
 
 | Action | How |
 |---|---|
-| New item | **New**, or press `N` (`Ctrl/⌘ K` also works). Type it all on one line: `Book flights #EPACC @Vicky due:20/12 !high` |
+| New item | **New**, or press `N` (`Ctrl/⌘ K` also works). Type it all on one line: `Book flights #Tag User due:20/12 !high` |
 | Open another pane | The split button in the top bar, or `\` (up to three) |
 | Change the active pane's view | Tabs in the top bar, or `1`–`6` |
 | Resize panes | Drag the handle between them, or focus it and use ← → |
@@ -42,11 +42,11 @@ Used by the filter bar and by board columns. Terms combine with AND.
 
 | Term | Meaning |
 |---|---|
-| `#EPACC` | has the tag |
-| `#"Vicky needs to look at this"` | tag with spaces |
-| `#EPACC\|#Admin` | either tag |
+| `#Tag` | has the tag |
+| `#"User needs to look at this"` | tag with spaces |
+| `#Tag\|#Admin` | either tag |
 | `-#Admin` | exclude (works with any term) |
-| `@Vicky`, `@none` | assigned to Vicky / unassigned |
+| `User`, `@none` | assigned to User / unassigned |
 | `due<24/12/2026` | also `<=`, `>`, `>=`, `due:today`, `due:none`, and `start…` |
 | dates | `24/12/2026`, `24/12`, `2026-12-24`, `today`, `tomorrow`, `+3d`, `-1w`, `+1m`, `eow`, `eom` |
 | `status:doing` | `todo`, `doing`, `review`, `done` |
@@ -57,7 +57,7 @@ Used by the filter bar and by board columns. Terms combine with AND.
 | `in:"Cameroon"` | inside a parent whose title contains this |
 | plain words | search titles and notes |
 
-Example column: `#EPACC #"Vicky needs to look at this" due<24/12/2026`
+Example column: `#Tag #"User needs to look at this" due<24/12/2026`
 
 A board column can also **set a status, add a tag or assign someone** when a card is dropped on it. Dropped cards also pick up any tags and people the column's filter asks for.
 
