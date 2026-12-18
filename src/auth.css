@@ -45,3 +45,59 @@
 .grp .gh1 { display: flex; align-items: center; gap: 8px; }
 .grp select { width: auto; }
 #peopleSec { display: grid; gap: 14px; }
+
+/* Notification bell (Supabase). */
+.bell { position: relative; }
+.nbadge { position: absolute; top: -3px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--bd); color: #fff; font-size: 10.5px; font-weight: 600; line-height: 16px; text-align: center; }
+.npanel { position: fixed; z-index: 400; width: min(380px, calc(100vw - 16px)); max-height: min(70vh, 560px); overflow: auto; padding: 8px; background: var(--glass-solid); box-shadow: 0 12px 40px rgba(0, 0, 0, .14), 0 0 0 .5px var(--line); }
+.nhead { display: flex; align-items: center; gap: 8px; padding: 4px 6px 8px; }
+.nlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.nrow { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 10px; width: 100%; padding: 8px; border-radius: 10px; font-size: 13.5px; line-height: 1.4; }
+.nrow:hover, .nrow:focus-visible { background: var(--fill2); }
+.nrow:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+.ndot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; }
+.nrow.new .ndot { background: var(--acc); }
+.nrow:not(.new) { color: var(--mu); }
+.ntext { min-width: 0; overflow-wrap: anywhere; }
+.nmeta { display: block; font-size: 12px; color: var(--mu); margin-top: 2px; }
+.nempty { padding: 8px 6px 12px; }
+
+/* Overview charts. */
+.charts { margin-bottom: 18px; }
+.chgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.chc { background: var(--surface); border-radius: 14px; padding: 14px 16px; box-shadow: 0 0 0 .5px var(--line); display: grid; gap: 10px; align-content: start; }
+.chc.wide { grid-column: span 2; }
+@container (max-width: 720px) { .chc.wide { grid-column: auto; } }
+.chc header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.chc h3 { margin: 0 0 2px; }
+.chbars { display: grid; gap: 2px; }
+.chrow { all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(70px, 32%) 1fr 32px; align-items: center; gap: 8px; padding: 4px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.chrow:hover:not(:disabled) { background: var(--fill2); }
+.chrow:disabled { cursor: default; }
+.chrow:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+.chl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cht { position: relative; display: flex; height: 12px; }
+.cht > i { display: block; height: 100%; min-width: 2px; background: var(--acc); border-radius: 0 4px 4px 0; }
+.cht > i[class^="st-"] { background: var(--c); border-radius: 0; box-shadow: 2px 0 0 var(--opaque); }
+.cht > i[class^="st-"]:nth-last-child(1 of i) { border-radius: 0 4px 4px 0; box-shadow: none; }
+.chtg { position: absolute; top: -3px; bottom: -3px; border-left: 1.5px dashed var(--ink); opacity: .55; }
+.chv { text-align: right; color: var(--mu); font-variant-numeric: tabular-nums; }
+.chleg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--mu); }
+.chleg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c, var(--acc)); }
+.chleg i.c1 { background: var(--acc); }
+.chleg i.c2 { background: var(--ok); }
+.chline { display: grid; gap: 6px; }
+.chplot { position: relative; padding-top: 14px; }
+.chplot svg { display: block; width: 100%; height: 140px; overflow: visible; }
+.chmax { position: absolute; top: 0; left: 0; font-size: 11.5px; color: var(--mu); }
+.chln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chln.c1 { stroke: var(--acc); }
+.chln.c2 { stroke: var(--ok); }
+.chbase { stroke: var(--line); stroke-width: 1; }
+.chtgl { stroke: var(--ink); stroke-opacity: .5; stroke-dasharray: 4 4; stroke-width: 1.5; }
+.chx { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--mu); }
+.chgoal { display: grid; gap: 8px; }
+.chbig { font-size: 34px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+.chbig span { font-size: 18px; color: var(--mu); font-weight: 500; }
+.chgoal span.pb { width: 100%; height: 8px; border-radius: 4px; }
+.chempty { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 14px; }

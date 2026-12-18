@@ -4,6 +4,7 @@ import { $, esc, LS } from './util.js';
 import { ui } from './state.js';
 import { sb } from './supabase.js';
 import { WS, DEFAULT_NAME, loadWorkspaces, createWorkspace, renderBrand, plannerName, suggestName } from './workspaces.js';
+import { startNotifications, stopNotifications } from './notify.js';
 
 export { sb };
 
@@ -136,10 +137,12 @@ export function watchAuth(onIn, onOut) {
         renderBrand();
         if (!recovering) hideScreen();
         onIn(session);
+        startNotifications();
       } else if (!session) {
         const was = current;
         current = null;
         $('#signOut')?.remove();
+        stopNotifications();
         WS.id = null; WS.role = null; WS.list = [];
         renderBrand();
         showSignIn();

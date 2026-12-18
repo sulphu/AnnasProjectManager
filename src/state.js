@@ -3,7 +3,7 @@ import { uid, clone, LS, ds, T0, addD, fd, TYPES, STS, PRI } from './util.js';
 import { normRepeat, nextOf } from './repeat.js';
 
 // One Map per stored collection. Items are normalised on the way in.
-export const C = { items: new Map(), people: new Map(), boards: new Map(), filters: new Map() };
+export const C = { items: new Map(), people: new Map(), boards: new Map(), filters: new Map(), charts: new Map() };
 export const I = C.items;
 
 // Derived values that change on every render.

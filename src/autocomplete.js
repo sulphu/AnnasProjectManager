@@ -5,7 +5,7 @@ import { $, esc, fd, STS, SN, TYPES, TN, PRI, PN } from './util.js';
 import { peopleNames, allTags, myName, groupRec, membersOf } from './state.js';
 import { parseDate, qtag, qwho } from './query.js';
 
-const AC_IDS = ['q', 'ceQ', 'qaIn', 'dKidIn'];
+const AC_IDS = ['q', 'ceQ', 'chQ', 'qaIn', 'dKidIn'];
 const acTarget = el => !!el && el.tagName === 'INPUT' && (AC_IDS.includes(el.id) || !!el.closest('form.kadd'));
 let acState = null; // { input, start, end, items, sel }
 
@@ -105,7 +105,7 @@ export function initAutocomplete() {
   document.addEventListener('input', e => {
     const t = e.target;
     if (!acTarget(t)) return;
-    acShow(t, acSuggest(t.value.slice(0, t.selectionStart), t.id === 'q' || t.id === 'ceQ'));
+    acShow(t, acSuggest(t.value.slice(0, t.selectionStart), t.id === 'q' || t.id === 'ceQ' || t.id === 'chQ'));
   });
   // Capture phase, so Enter/Tab/Escape go to the list before anything else sees them.
   document.addEventListener('keydown', e => {

@@ -9,7 +9,7 @@ import { toast } from './ui.js';
 import { sb, watchAuth } from './auth.js';
 import { WS } from './workspaces.js';
 
-const COLLS = ['items', 'people', 'boards', 'filters'];
+const COLLS = ['items', 'people', 'boards', 'filters', 'charts'];
 const LOCAL_KEY = 'fl-data';
 
 export function banner(t) { const b = $('#banner'); b.textContent = t; b.hidden = !t; }
