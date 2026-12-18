@@ -2,9 +2,10 @@ import { esc, fd, addD, TN } from '../util.js';
 import { I, M, kids, desc, prog, isOver, peopleNames, allTags } from '../state.js';
 import { vis, treeSet, byDue, qtag, qwho } from '../query.js';
 import { av, pbar, rowLi, emptyAll } from '../ui.js';
+import { chartsHtml, chartsButton } from '../charts.js';
 
 export function vOverview() {
-  const r = { title: 'Overview', tools: '' };
+  const r = { title: 'Overview', tools: chartsButton() };
   if (!I.size) return { ...r, body: emptyAll() };
   const all = vis(), open = all.filter(i => i.status !== 'done'), over = open.filter(isOver);
   const wk = addD(M.today, 7), soon = open.filter(i => i.due && i.due >= M.today && i.due <= wk);
@@ -15,6 +16,7 @@ export function vOverview() {
   const tags = [...allTags(all)].sort((a, b) => b[1] - a[1]).slice(0, 30);
   const figs = [[open.length, 'Open'], [over.length, 'Overdue', over.length ? 'bd' : ''], [soon.length, 'Due in 7 days'], [all.filter(i => i.status === 'done').length, 'Done']];
   const body = `<div class="figs">${figs.map(f => `<div><div class="fn ${f[2] || ''}">${f[0]}</div><div class="fl">${f[1]}</div></div>`).join('')}</div>
+  ${chartsHtml()}
   <div class="cols">
     <section><h3>Overdue and due this week</h3>${list.length ? `<ul class="rows">${list.map(rowLi).join('')}</ul>` : '<p class="mu">Nothing overdue or due this week.</p>'}</section>
     <section><h3>Projects</h3>${roots.map(p => { const pr = prog(p), o = desc(p.id).filter(d => d.status !== 'done').length; return `<div class="prow" data-open="${p.id}" tabindex="0"><span class="rt"><span class="t1">${esc(p.title)}</span><span class="t2">${TN[p.type]} · ${o} open${p.due ? ' · due ' + fd(p.due) : ''}</span></span><span class="pl">${pbar(pr)}<span>${pr}%</span></span></div>`; }).join('') || '<p class="mu">No projects match.</p>'}</section>

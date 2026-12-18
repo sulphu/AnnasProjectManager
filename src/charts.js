@@ -122,7 +122,7 @@ function chartEditor(c) {
   const e = chartEditing;
   modal(`<h2>${e.isNew ? 'New chart' : 'Edit chart'}</h2>
   <label class="fld">Title<input id="chT" value="${esc(e.title)}" placeholder="${esc(autoTitle(e))}" maxlength="80"></label>
-  <label class="fld">Which items<input id="chQ" value="${esc(e.q)}" placeholder='All items, or a filter such as #EPACC is:open' autocomplete="off" spellcheck="false"></label>
+  <label class="fld">Which items<input id="chQ" value="${esc(e.q)}" placeholder='All items, or a filter such as #project is:open' autocomplete="off" spellcheck="false"></label>
   <p class="mu sm" id="chCount"></p>
   <div class="dgrid"><label>Show as<select id="chK">${Object.entries(KINDS).map(([k, n]) => `<option value="${k}" ${k === e.kind ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label id="chByL">Count by<select id="chB">${Object.entries(BY).map(([k, n]) => `<option value="${k}" ${k === e.by ? 'selected' : ''}>${n}</option>`).join('')}</select></label>

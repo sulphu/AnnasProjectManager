@@ -1691,7 +1691,7 @@ const ACT = {
   saveFilter: () => {
     if (!ui.q.trim()) { toast('Type a filter first, then save it.'); return; }
     if (!canEdit()) return;
-    modal(`<h2>Save filter</h2><p><code>${esc(ui.q)}</code></p><label class="fld">Name<input id="sfN" placeholder="e.g. EPACC this week"></label><div class="mfoot"><span class="sp"></span><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="sfSave">Save</button></div>`);
+    modal(`<h2>Save filter</h2><p><code>${esc(ui.q)}</code></p><label class="fld">Name<input id="sfN" placeholder="e.g. project this week"></label><div class="mfoot"><span class="sp"></span><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn pri" data-act="sfSave">Save</button></div>`);
   },
   sfSave: () => { put('filters', { id: uid(), name: $('#sfN').value.trim() || ui.q, q: ui.q }); closeModal(); },
   useFilter: el => { const f = C.filters.get(el.dataset.id); if (f) setQ(String(f.q || '')); },

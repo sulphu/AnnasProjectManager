@@ -54,7 +54,7 @@ Used by the filter bar and by board columns. Terms combine with AND.
 | `type:task` | `project`, `subproject`, `task`, `subtask` |
 | `p:high` | `urgent`, `high`, `med`, `low` |
 | `progress<50` | progress threshold |
-| `in:"Cameroon"` | inside a parent whose title contains this |
+| `in:"workflow1"` | inside a parent whose title contains this |
 | plain words | search titles and notes |
 
 Example column: `#Tag #"User needs to look at this" due<24/12/2026`
